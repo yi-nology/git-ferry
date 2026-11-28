@@ -18,11 +18,12 @@ import (
 	"github.com/yi-nology/goagent-kernel/sideeffect"
 )
 
-// Faces agent 的三个存储面(检查点 + 副作用闸 + 调用账本)。
+// Faces agent 的四个存储面(检查点 + 副作用闸 + 调用账本 + 消息暂存)。
 type Faces struct {
 	Checks  checkpoint.StoreCAS
 	Effects sideeffect.Store
 	Journal invocation.Store
+	Parking ParkedStore
 }
 
 // NewMemory 进程内存储面(coord 内存后端 + 内存检查点 + 内存账本)。
@@ -32,6 +33,7 @@ func NewMemory() *Faces {
 		Checks:  &memChecks{snaps: map[string]checkpoint.Snapshot{}},
 		Effects: mustStoreAdapter(coord.NewMemoryBackend()),
 		Journal: newMemJournal(),
+		Parking: newMemParked(),
 	}
 }
 
@@ -175,4 +177,33 @@ func (m *memJournal) Advance(_ context.Context, sessionID, callID string, to inv
 	}
 	return invocation.Entry{}, errors.Wrap(invocation.ErrIllegalTransition,
 		"当前状态不允许该转移", "from", string(e.State), "to", string(to))
+}
+
+// memParked 内存暂存(测试用):覆盖写语义与 SQL 版同源。
+type memParked struct {
+	mu    sync.Mutex
+	items map[string]string
+}
+
+func newMemParked() ParkedStore { return &memParked{items: map[string]string{}} }
+
+func (m *memParked) Park(_ context.Context, sessionID, message string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.items[sessionID] = message
+	return nil
+}
+
+func (m *memParked) Parked(_ context.Context, sessionID string) (string, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	msg, ok := m.items[sessionID]
+	return msg, ok, nil
+}
+
+func (m *memParked) Clear(_ context.Context, sessionID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.items, sessionID)
+	return nil
 }

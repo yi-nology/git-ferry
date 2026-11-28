@@ -613,3 +613,126 @@ func TestGoagentEngineApprovalDeny(t *testing.T) {
 		t.Fatalf("账目应收口 rejected,实得 %+v", entries)
 	}
 }
+
+// TestGoagentEngineApprovalParkedMessage 挂起期消息不丢:挂起期间用户发来的
+// 消息暂存(重启也保),批准续跑完成后作为下一轮投递——同一 SSE 流,
+// 用户无感。
+func TestGoagentEngineApprovalParkedMessage(t *testing.T) {
+	ctx := authz.WithRole(context.Background(), authz.RoleAdmin)
+	db := t.TempDir() + "/parked.db"
+	callID := ""
+
+	// ── 进程 1:挂起 + 挂起期再发一条消息(被暂存) ──
+	{
+		fm := toolstest.NewFakeModel()
+		fm.Append(toolstest.FakeStep{ToolName: "run_task", ToolArgs: `{"task_key":"t1"}`})
+		eng, err := NewGoagentEngineWithModelAt(&Config{}, &captureModel{FakeModel: fm}, tools.NewRegistry(toolstest.NewMock()), db)
+		if err != nil {
+			t.Fatalf("构造引擎1: %v", err)
+		}
+		sess := newTestSession(t, "sess-park")
+		ch, cancel, err := eng.Run(ctx, sess, engine.Input{Message: "跑一下任务"})
+		if err != nil {
+			t.Fatalf("Run1: %v", err)
+		}
+		evs := drainAIEvents(t, ch)
+		cancel()
+		for _, ev := range evs {
+			if ev.Type == engine.EventToolConfirm {
+				callID = ev.Token
+			}
+		}
+		if callID == "" {
+			t.Fatalf("未收到确认卡")
+		}
+
+		// 挂起期用户又发一条:Run 短路(waiting)→ 暂存。
+		ch2, cancel2, err := eng.Run(ctx, sess, engine.Input{Message: "顺便看下仓库"})
+		if err != nil {
+			t.Fatalf("Run2(挂起期): %v", err)
+		}
+		evs2 := drainAIEvents(t, ch2)
+		cancel2()
+		for _, ev := range evs2 {
+			if ev.Type != engine.EventToolConfirm && ev.Type != engine.EventDone && ev.Type != engine.EventStart {
+				t.Fatalf("挂起期 Run 只应重发确认卡,收到 %s", ev.Type)
+			}
+		}
+
+		// 暂存落库断言(独立读路径)。
+		st, err := agentstore.Open(db)
+		if err != nil {
+			t.Fatalf("开库: %v", err)
+		}
+		parked, has, err := st.Parking().Parked(context.Background(), "sess-park")
+		if err != nil {
+			t.Fatalf("读暂存: %v", err)
+		}
+		if !has || parked != "顺便看下仓库" {
+			t.Fatalf("挂起期消息应已暂存,实得 has=%v %q", has, parked)
+		}
+		_ = st.Close()
+		_ = eng.Close()
+	}
+
+	// ── 进程 2:重启 → 批准续跑 → 暂存自动投递 ──
+	{
+		mock2 := toolstest.NewMock()
+		mock2.Repos = []*corebridge.Repo{{Name: "r1"}}
+		fm := toolstest.NewFakeModel()
+		fm.Append(toolstest.FakeStep{Content: "任务 t1 已触发,完成"})  // 批准续跑的终答
+		fm.Append(toolstest.FakeStep{Content: "另外,仓库 r1 也查好了"}) // 暂存投递轮的终答
+		eng2raw, err := NewGoagentEngineWithModelAt(&Config{}, &captureModel{FakeModel: fm}, tools.NewRegistry(mock2), db)
+		if err != nil {
+			t.Fatalf("构造引擎2: %v", err)
+		}
+		approver := eng2raw.(engine.CallApprover)
+		eng2 := eng2raw.(interface{ Close() error })
+		defer func() { _ = eng2.Close() }()
+		sess := newTestSession(t, "sess-park")
+
+		// 批准续跑 + 暂存投递:同一事件流,收到两个 done。
+		ch, cancel, err := approver.ApproveCall(ctx, sess, callID)
+		if err != nil {
+			t.Fatalf("ApproveCall: %v", err)
+		}
+		var (
+			toolExecuted bool
+			dones        int
+			lastDelta    string
+		)
+		for ev := range ch {
+			switch ev.Type {
+			case engine.EventToolStart:
+				toolExecuted = ev.Tool == "run_task"
+			case engine.EventDelta:
+				lastDelta = ev.Content
+			case engine.EventDone:
+				dones++
+			case engine.EventError:
+				t.Fatalf("批准+投递不应报错: %s", ev.Content)
+			}
+		}
+		cancel()
+		if !toolExecuted || dones != 2 {
+			t.Fatalf("批准应执行工具且含两轮收口(确认轮+暂存轮),实得 exec=%v dones=%d", toolExecuted, dones)
+		}
+		if lastDelta != "另外,仓库 r1 也查好了" {
+			t.Fatalf("暂存消息应已投递(最后一轮 delta),实得 %q", lastDelta)
+		}
+
+		// 暂存已清。
+		st, err := agentstore.Open(db)
+		if err != nil {
+			t.Fatalf("重开库: %v", err)
+		}
+		defer func() { _ = st.Close() }()
+		_, has, err := st.Parking().Parked(context.Background(), "sess-park")
+		if err != nil {
+			t.Fatalf("读暂存: %v", err)
+		}
+		if has {
+			t.Fatalf("投递后暂存应已清除")
+		}
+	}
+}

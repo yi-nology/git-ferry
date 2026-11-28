@@ -61,6 +61,10 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, errors.Wrap(err, "初始化账本 schema 失败")
 	}
+	if _, err := db.Exec(ensureParkedSchema); err != nil {
+		_ = db.Close()
+		return nil, errors.Wrap(err, "初始化暂存 schema 失败")
+	}
 	return &Store{db: db}, nil
 }
 

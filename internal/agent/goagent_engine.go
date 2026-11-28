@@ -20,6 +20,7 @@ import (
 
 	"github.com/oagentkit/agent/roundguard"
 	"github.com/yi-nology/goagent-kernel/checkpoint"
+	"github.com/yi-nology/goagent-kernel/contract"
 	"github.com/yi-nology/goagent-kernel/eventbus"
 	"github.com/yi-nology/goagent-kernel/invocation"
 	"github.com/yi-nology/goagent-kernel/sideeffect"
@@ -67,6 +68,10 @@ type goagentEngine struct {
 	// 恢复按账本续跑、不再问模型要那次调用——幂等键不变,同一业务动作
 	// 不会被再施加(检查点历史之外的第二道背书)。
 	journal invocation.Store
+	// parking 挂起期消息暂存(可选;nil = 挂起期消息丢弃,旧行为)。
+	// 审批挂起期间用户发来的消息落这里,批准续跑完成后投递——独立于
+	// 检查点 Fields(loop commit 整体覆写 Fields,放那里会被抹掉)。
+	parking agentstore.ParkedStore
 	closeFn func() error
 	// model chat.Model 适配器(Stream 聚合并发 delta 事件)。
 	model *goagentModel
@@ -102,7 +107,7 @@ func NewGoagentEngine(cfg *Config, apiKey string, svc tools.SyncService, dbPath 
 // NewGoagentEngineWithModel 测试构造:注入 eino 模型,进程内存储(无跨进程恢复)。
 func NewGoagentEngineWithModel(cfg *Config, cm model.BaseModel[*schema.Message], reg *tools.Registry) (engine.Engine, error) {
 	f := agentstore.NewMemory()
-	return newGoagentEngine(cfg, cm, reg, f.Checks, f.Effects, f.Journal, nil)
+	return newGoagentEngine(cfg, cm, reg, f.Checks, f.Effects, f.Journal, f.Parking, nil)
 }
 
 // NewGoagentEngineWithModelAt 测试构造:注入 eino 模型 + SQLite 检查点库,
@@ -112,7 +117,7 @@ func NewGoagentEngineWithModelAt(cfg *Config, cm model.BaseModel[*schema.Message
 	if err != nil {
 		return nil, errors.Wrap(err, "打开 agent 会话库失败", "path", dbPath)
 	}
-	return newGoagentEngine(cfg, cm, reg, st.Checkpoints(), st.Effects(), st.Journal(), func() error { return st.Close() })
+	return newGoagentEngine(cfg, cm, reg, st.Checkpoints(), st.Effects(), st.Journal(), st.Parking(), func() error { return st.Close() })
 }
 
 // ptrF32 温度转指针(零值也显式下传,与 eino 版行为一致)。
@@ -123,7 +128,7 @@ func ptrF32(f float64) *float32 {
 
 // newGoagentEngine 公共装配:管线投影 → 模型适配器 → 引擎。
 func newGoagentEngine(cfg *Config, cm model.BaseModel[*schema.Message], reg *tools.Registry,
-	checks checkpoint.StoreCAS, effects sideeffect.Store, journal invocation.Store, closeFn func() error) (engine.Engine, error) {
+	checks checkpoint.StoreCAS, effects sideeffect.Store, journal invocation.Store, parking agentstore.ParkedStore, closeFn func() error) (engine.Engine, error) {
 	if cfg == nil {
 		cfg = &Config{}
 	}
@@ -141,6 +146,7 @@ func newGoagentEngine(cfg *Config, cm model.BaseModel[*schema.Message], reg *too
 		checks:      checks,
 		effects:     effects,
 		journal:     journal,
+		parking:     parking,
 		closeFn:     closeFn,
 		model:       newGoagentModel(cm, infos),
 		budget:      roundguard.Budget{MaxRounds: defaultMaxRounds},
@@ -493,6 +499,15 @@ func pendingCallFromStore(ctx context.Context, store checkpoint.StoreCAS, sessio
 	return chat.ToolCall{}, false
 }
 
+// isAwaiting 会话当前是否处于挂起等审批态(读快照状态)。
+func isAwaiting(ctx context.Context, store checkpoint.StoreCAS, sessionID string) bool {
+	snap, err := store.Load(ctx, sessionID)
+	if err != nil {
+		return false
+	}
+	return snap.Status == contract.StatusWaitingApproval
+}
+
 // ApproveCall 落「批准」决策并续跑挂起中的会话(engine.CallApprover 契约)。
 //
 // 与 Run 同构的编排:每会话串行闸排队;ctx 装配(sink/usage/scope/预审批)
@@ -566,6 +581,39 @@ func (e *goagentEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 			done.Content = fmt.Sprintf("警告: %d 个工具结果未知(需对账后才能重试)", len(res.Uncertain))
 		}
 		emit(done)
+
+		// 挂起期暂存投递:批准流程收口后,把挂起期间用户发来的消息作为
+		// 下一轮投递(同一把会话锁内直接调 loop.Run,不重入引擎锁);
+		// 事件继续走同一 SSE 流——用户无感,消息不丢。
+		if e.parking != nil {
+			parked, has, perr := e.parking.Parked(ctx, sess.SessionID())
+			if perr != nil {
+				logger.Warn("读取暂存失败", "error", perr, "session", sess.SessionID())
+			}
+			if has && parked != "" {
+				if cerr := e.parking.Clear(ctx, sess.SessionID()); cerr != nil {
+					logger.Warn("清除暂存失败", "error", cerr, "session", sess.SessionID())
+				}
+				logger.Info("投递挂起期暂存消息", "session", sess.SessionID())
+				pres, rerr := loop.Run(ctx, sess.SessionID(), parked)
+				if rerr != nil {
+					emit(engine.Event{Type: engine.EventError, Content: errText(rerr)})
+					return
+				}
+				if pres.Status == agentloop.StatusAwaitingApproval {
+					pcall, pok := pendingCallFromStore(ctx, e.checks, sess.SessionID(), pres.PendingCallID)
+					pev := engine.Event{Type: engine.EventToolConfirm, Token: pres.PendingCallID}
+					if pok {
+						pev.Tool = pcall.Name
+						pev.Args = strutil.Truncate(pcall.Arguments, 300)
+					}
+					emit(pev)
+					emit(engine.Event{Type: engine.EventDone})
+					return
+				}
+				emit(engine.Event{Type: engine.EventDone, Usage: usageFromCtx(ctx)})
+			}
+		}
 	})
 	return out, cancel, nil
 }
@@ -640,6 +688,7 @@ func (e *goagentEngine) Run(ctx context.Context, sess engine.Session, in engine.
 			emit(engine.Event{Type: engine.EventError, Content: errText(err)})
 			return
 		}
+		alreadyAwaiting := isAwaiting(ctx, e.checks, sess.SessionID())
 		res, err := loop.Run(ctx, sess.SessionID(), in.Message)
 		if err != nil {
 			// ctx 取消上抛为错误:快照已持久化,下次同 sessionID 再 Run 即恢复。
@@ -649,6 +698,15 @@ func (e *goagentEngine) Run(ctx context.Context, sess engine.Session, in engine.
 		// 挂起等审批:映射回 SSE tool_confirm(词表零变化;Token=callID,
 		// 96 位随机熵与旧确认令牌同级)。前端确认后经 ApproveCall 续跑。
 		if res.Status == agentloop.StatusAwaitingApproval {
+			// 挂起期消息暂存:仅当本 Run 进来前会话**已处于挂起态**(短路
+			// 重发路径)才暂存本请求消息——那一刻消息未入历史,不存会丢;
+			// 本 Run 自己触发的挂起,消息已在历史里,再暂存=批准后重复投递。
+			// 暂存失败不阻断确认卡(主流程优先)。
+			if alreadyAwaiting && e.parking != nil && in.Message != "" {
+				if perr := e.parking.Park(ctx, sess.SessionID(), in.Message); perr != nil {
+					logger.Warn("挂起期消息暂存失败", "error", perr, "session", sess.SessionID())
+				}
+			}
 			call, ok := pendingCallFromStore(ctx, e.checks, sess.SessionID(), res.PendingCallID)
 			ev := engine.Event{Type: engine.EventToolConfirm, Token: res.PendingCallID}
 			if ok {
