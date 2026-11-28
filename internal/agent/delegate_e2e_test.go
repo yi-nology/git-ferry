@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,11 +66,22 @@ func Test委派链路端到端(t *testing.T) {
 	default:
 	}
 
-	// 确认直达执行:**异步派发** ⇒ 立刻返回任务 ID,不等 agent 跑完
-	out, err := r.ExecuteConfirmed(ctx, sess, "ai_code_delegate", confirm.Token)
+	// 批准续跑:账本 approved→executing→outcome,委派**异步派发**;
+	// 续跑事件流与 Run 同词表(drainAll 收到 done 收口)。
+	ch2, cancel2, err := r.ApproveCall(ctx, sess, confirm.Token)
 	require.NoError(t, err)
-	assert.Contains(t, out, `"status":"dispatched"`)
-	assert.Contains(t, out, `"task_id":"dtask-`)
+	defer cancel2()
+	approveEvents := drainAll(t, ch2)
+	var dispatched bool
+	for _, ev := range approveEvents {
+		if ev.Type == "tool_end" && strings.Contains(ev.Result, `"status":"dispatched"`) {
+			dispatched = true
+		}
+		if ev.Type == "error" {
+			t.Fatalf("批准续跑不应报错: %s", ev.Content)
+		}
+	}
+	assert.True(t, dispatched, "批准后委派应异步派发(dispatched)")
 
 	// 等委派真正被发起
 	select {
@@ -105,8 +117,10 @@ func Test委派链路_参数覆盖(t *testing.T) {
 		}
 	}
 	require.NotNil(t, confirm)
-	_, err = r.ExecuteConfirmed(ctx, sess, "ai_code_delegate", confirm.Token)
+	ch2, cancel2, err := r.ApproveCall(ctx, sess, confirm.Token)
 	require.NoError(t, err)
+	defer cancel2()
+	drainAll(t, ch2)
 	// 异步派发 ⇒ 等它真的被发起再断言参数
 	select {
 	case <-d.calledCh:
@@ -140,9 +154,17 @@ func Test委派链路_未装配执行器时如实报错(t *testing.T) {
 		}
 	}
 	require.NotNil(t, confirm)
-	out, err := r.ExecuteConfirmed(ctx, sess, "ai_code_delegate", confirm.Token)
+	ch2, cancel2, err := r.ApproveCall(ctx, sess, confirm.Token)
 	require.NoError(t, err)
-	assert.Contains(t, out, "未配置", "未装配执行器时要如实说明")
+	defer cancel2()
+	evs2 := drainAll(t, ch2)
+	var saidUnavailable bool
+	for _, ev := range evs2 {
+		if ev.Type == "tool_end" && strings.Contains(ev.Result, "未配置") {
+			saidUnavailable = true
+		}
+	}
+	assert.True(t, saidUnavailable, "未装配执行器时要如实说明(观察回喂)")
 }
 
 // drainAll 收完一轮事件。

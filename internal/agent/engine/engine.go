@@ -161,6 +161,16 @@ type Confirmer interface {
 	ExecuteConfirmed(ctx context.Context, sess Session, toolName, token string) (string, error)
 }
 
+// CallApprover 支持「审批闸挂起调用」的批准续跑后端(agentloop 审批闸形态;
+// 内置 goagent 后端实现)。与 Confirmer 的差异:Confirmer 的令牌是宿主
+// PendingConfirm(会话内存态),ApproveCall 的凭证是挂起调用的 callID
+// (检查点持久化,跨重启可恢复)。
+type CallApprover interface {
+	// ApproveCall 落「批准」决策并续跑挂起中的会话,产出事件流。
+	// callID 必须精确匹配挂起调用(fail-closed)。
+	ApproveCall(ctx context.Context, sess Session, callID string) (<-chan Event, context.CancelFunc, error)
+}
+
 // PermissionResponder 支持「把用户的授权决定回传给后端」的后端。
 type PermissionResponder interface {
 	// RespondPermission 把用户选定的授权项回传给后端。

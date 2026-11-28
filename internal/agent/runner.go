@@ -71,6 +71,20 @@ func (r *Runner) Close() error {
 // Sessions 暴露会话存储(handler 建会话用)。
 func (r *Runner) Sessions() *SessionStore { return r.sessions }
 
+// Engine 取底层后端(可选能力接口断言用,如 engine.CallApprover;
+// 调用方自行 type-assert,Runner 不代判)。
+func (r *Runner) Engine() engine.Engine { return r.eng }
+
+// ApproveCall 落「批准」决策并续跑挂起中的会话(审批闸形态)。
+// 后端不支持时返回显式错误(外部 ACP 后端无此语义)。
+func (r *Runner) ApproveCall(ctx context.Context, sess *Session, callID string) (<-chan engine.Event, context.CancelFunc, error) {
+	approver, ok := r.eng.(engine.CallApprover)
+	if !ok {
+		return nil, nil, errors.New("当前 AI 后端不支持审批续跑(仅内置 goagent 后端)")
+	}
+	return approver.ApproveCall(ctx, sess, callID)
+}
+
 // ModelName 返回模型名(状态接口展示)。
 func (r *Runner) ModelName() string { return r.eng.ModelName() }
 

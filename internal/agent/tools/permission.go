@@ -140,6 +140,12 @@ func (r *Registry) Policy() *Policy { return r.policy }
 // guardByPolicy 在 dangerGuard 之前套一层权限检查。
 //
 // 「该工具是否危险」由 **r.IsDanger()** 提供(事实源在注册处),Policy 自己不查集合。
+// PolicyVerdict 策略档判定的导出面(供 agentloop 审批闸等外部判定方使用;
+// 与 dangerGuard 内部走的 guardByPolicy 同一判定单源)。
+func (r *Registry) PolicyVerdict(ctx context.Context, toolName string) (Action, string) {
+	return r.guardByPolicy(ctx, toolName)
+}
+
 func (r *Registry) guardByPolicy(ctx context.Context, toolName string) (Action, string) {
 	danger := r.IsDanger(toolName)
 	if r.policy == nil {

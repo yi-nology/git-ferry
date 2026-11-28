@@ -16,6 +16,7 @@ import (
 	"github.com/oekit/pkg/ptrx"
 
 	"github.com/yi-nology/git-ferry/internal/agent"
+	"github.com/yi-nology/git-ferry/internal/agent/engine"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 
 	"github.com/yi-nology/git-ferry/internal/pkg/authz"
@@ -125,18 +126,42 @@ func AIChat(ctx context.Context, c *app.RequestContext) {
 		return true
 	}
 
-	// 确认路径:校验令牌 → 直达执行 → tool_end/done,不经模型。
+	// 确认路径(双路):
+	//   a. legacy Confirmer——宿主 PendingConfirm 令牌(会话内存态);
+	//   b. CallApprover——agentloop 审批闸挂起的 callID(检查点持久化,
+	//      跨重启可恢复)。a 路报「无待确认」时回退 b 路:审批闸形态下
+	//      挂起态不在 SessionStore,令牌字段承载的是 callID。
 	if req.ConfirmedToolCall != nil {
 		out, err := r.ExecuteConfirmed(ctx, sess, req.ConfirmedToolCall.Tool, req.ConfirmedToolCall.Token)
-		if err != nil {
+		if err == nil {
+			publish(agent.Event{Type: "tool_end", Tool: req.ConfirmedToolCall.Tool, Result: strutil.TruncateRunes(out, 600)})
+			publish(agent.Event{Type: "done"})
+			return
+		}
+		approver, ok := r.Engine().(engine.CallApprover)
+		if !ok || !errors.Is(err, agent.ErrNoPending) {
 			if !publish(agent.Event{Type: "error", Content: confirmErrText(err)}) {
 				return
 			}
 			publish(agent.Event{Type: "done"})
 			return
 		}
-		publish(agent.Event{Type: "tool_end", Tool: req.ConfirmedToolCall.Tool, Result: strutil.TruncateRunes(out, 600)})
-		publish(agent.Event{Type: "done"})
+		// b 路:callID 续跑(事件流与 Run 同词表,前端零改动)。
+		events, cancel, aerr := approver.ApproveCall(ctx, sess, req.ConfirmedToolCall.Token)
+		if aerr != nil {
+			if !publish(agent.Event{Type: "error", Content: confirmErrText(aerr)}) {
+				return
+			}
+			publish(agent.Event{Type: "done"})
+			return
+		}
+		defer cancel()
+		for ev := range events {
+			if !publish(ev) {
+				cancel()
+				return
+			}
+		}
 		return
 	}
 

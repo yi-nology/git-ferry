@@ -2,9 +2,11 @@ package tools
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 
 	"github.com/cloudwego/eino/components/tool"
+	"github.com/oekit/pkg/ctxscope"
 
 	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 )
@@ -63,7 +65,43 @@ func confirmRequiredPayload(toolName, token, argsJSON string) string {
 
 // dangerGuard 危险工具统一入口:未确认 → 登记待确认并返回标记;确认后
 // (handler 已 consume 并 MarkConsumed)→ 放行执行真实动作。
+// preApprovalKey ctx 携带的预审批集(callID → 参数 JSON 原文)。
+//
+// 来源:agentloop 审批闸的 approve 决策。闸在挂起时刻已做角色/策略判定,
+// 用户确认后引擎经 WithPreApproval 把获批动作放进 ctx,dangerGuard 见到
+// 即放行——否则审批闸批准后 Handler 内部 dangerGuard 会**再次**要求确认,
+// 死循环。参数做常量时间比对(与 confirm.go 的令牌口径一致)。
+var preApprovalKey = ctxscope.NewKey[map[string]string]("git-ferry/tools.PreApproval")
+
+// WithPreApproval 注入一次预审批(工具名 → 参数 JSON 原文)。
+func WithPreApproval(ctx context.Context, toolName, argsJSON string) context.Context {
+	m, _ := ctxscope.From(ctx, preApprovalKey)
+	if m == nil {
+		m = map[string]string{}
+	}
+	m[toolName] = argsJSON
+	return ctxscope.With(ctx, preApprovalKey, m)
+}
+
+// preApproved 判该调用是否已被审批闸预放行(常量时间比对)。
+func preApproved(ctx context.Context, toolName, argsJSON string) bool {
+	m, _ := ctxscope.From(ctx, preApprovalKey)
+	if m == nil {
+		return false
+	}
+	saved, ok := m[toolName]
+	if !ok {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(saved), []byte(argsJSON)) == 1
+}
+
 func (r *Registry) dangerGuard(ctx context.Context, toolName, argsJSON string, exec func(ctx context.Context, argsJSON string) (string, error)) (string, error) {
+	// **预审批放行**:agentloop 审批闸已判 approve(角色/策略在闸时刻已判),
+	// 经引擎 ApproveCall 的 ctx 注入;放行不再走 SetPending 交互确认。
+	if preApproved(ctx, toolName, argsJSON) {
+		return exec(ctx, argsJSON)
+	}
 	// **角色闸门**:危险工具要写角色。
 	//
 	// 之前这些工具只是「因为 MCP 路径不注入会话 scope」才被挡住的 ——

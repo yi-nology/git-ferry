@@ -20,16 +20,21 @@ import (
 
 	"github.com/oagentkit/agent/roundguard"
 	"github.com/yi-nology/goagent-kernel/checkpoint"
+	"github.com/yi-nology/goagent-kernel/eventbus"
 	"github.com/yi-nology/goagent-kernel/invocation"
 	"github.com/yi-nology/goagent-kernel/sideeffect"
 	"github.com/yi-nology/goagent-runtime/agentloop"
 	"github.com/yi-nology/goagent-runtime/chat"
+	"github.com/yi-nology/goagent-runtime/observe"
 	"github.com/yi-nology/goagent-runtime/pipeline"
 
 	"github.com/yi-nology/git-ferry/internal/agent/agentstore"
 	"github.com/yi-nology/git-ferry/internal/agent/engine"
 	"github.com/yi-nology/git-ferry/internal/agent/engine/delegate"
 	"github.com/yi-nology/git-ferry/internal/agent/tools"
+	"github.com/yi-nology/git-ferry/internal/pkg/authz"
+
+	strutil "github.com/yi-nology/git-ferry-core/pkg/strutil"
 )
 
 // defaultMaxRounds 回合预算(与前身 eino adk MaxIterations=10 对齐)。
@@ -171,6 +176,9 @@ func projectTools(reg *tools.Registry) ([]pipeline.Tool, map[string]*schema.Tool
 			Name:        name,
 			Description: info.Desc,
 			Safe:        !reg.IsDanger(name),
+			// NeedsApproval 单源派生:危险工具执行前过 agentloop 审批闸
+			// (三态:角色/策略不满足 → deny;否则挂起等用户确认)。
+			NeedsApproval: reg.IsDanger(name),
 			// Parameters 留空:模型面由适配器按名回查 ToolInfo(免 JSON 往返)。
 			Parameters: nil,
 			Handler:    toolBridge(name, reg),
@@ -404,6 +412,164 @@ func (e *goagentEngine) SetMemory(mem tools.MemStore, manifest string) {
 	e.memManifest = manifest
 }
 
+// buildLoop 装配一次 agentloop(每 Run/Approve 新实例,共享存储——loop
+// 契约:同一 Loop 不可并发 Run;序号游标进程内单调,恢复经 SeedFromStore
+// 回灌)。per-Run bus 接 logx(trace 红利,#42 八问);返回 detach 供收尾。
+func (e *goagentEngine) buildLoop() (*agentloop.Loop, func(), error) {
+	bus := eventbus.New()
+	detach := observe.Attach(context.Background(), bus, func(ev eventbus.Event) {
+		logger.Info("agent event", "type", ev.Type, "session", ev.SessionID, "payload", ev.Payload)
+	})
+	loop, err := agentloop.New(agentloop.Config{
+		Model:   e.model,
+		Tools:   e.pipe,
+		Store:   e.checks,
+		Journal: e.journal,
+		Budget:  e.budget,
+		System:  BuildPrompt(e.memManifest),
+		// 审批闸:危险工具执行前三态判定(见 approvalGate)。
+		ApprovalGate: e.approvalGate,
+		// 事件面:per-Run bus → logx(trace);SSE 仍走 ctx sink,双路独立。
+		Bus: bus,
+		OnEmitError: func(err error) {
+			logger.Warn("agent 事件发射失败", "error", err)
+		},
+		// 预算用尽的强制收尾口径(领域文案宿主注入)。
+		ForceFinalPrompt: "回合预算已用尽:请基于已收集的信息立即给出最终回答,不要再调用工具。",
+	})
+	if err != nil {
+		detach()
+		return nil, nil, err
+	}
+	return loop, detach, nil
+}
+
+// approvalGate 危险工具执行前的三态审批闸(agentloop ApprovalGateFunc)。
+//
+// 判定顺序(与 dangerGuard 同源):
+//  1. 角色闸门(authz.CanWrite)——不满足直接 deny(观察回喂模型,不弹卡);
+//  2. 策略档(guardByPolicy)——ActionDenied 同 deny;
+//  3. 否则 suspend:提交 awaiting 快照,Run 返回挂起,前端弹确认卡,
+//     用户经 ApproveCall 落决策续跑(挂起态持久化,跨重启可恢复)。
+//
+// deny 观察文本沿用 runtime 缺省口径;闸失败(err)由 loop fail-closed。
+func (e *goagentEngine) approvalGate(ctx context.Context, sessionID string, call chat.ToolCall) (agentloop.Approval, error) {
+	role := authz.RoleFromContext(ctx)
+	if !authz.CanWrite(role) {
+		return agentloop.ApprovalDeny, nil
+	}
+	if act, _ := e.reg.PolicyVerdict(ctx, call.Name); act == tools.ActionDenied {
+		logger.Info("agent 审批闸拒绝(策略档)", "tool", call.Name, "session", sessionID)
+		return agentloop.ApprovalDeny, nil
+	}
+	return agentloop.ApprovalSuspend, nil
+}
+
+// pendingCallFromStore 从检查点快照里取挂起调用的工具名与参数
+// (挂起态的 assistant 消息里必有;找不到 = 存储异常,fail-closed)。
+func pendingCallFromStore(ctx context.Context, store checkpoint.StoreCAS, sessionID, callID string) (chat.ToolCall, bool) {
+	snap, err := store.Load(ctx, sessionID)
+	if err != nil {
+		return chat.ToolCall{}, false
+	}
+	raw := snap.Fields["history"]
+	if raw == "" {
+		return chat.ToolCall{}, false
+	}
+	var messages []chat.Message
+	if err := json.Unmarshal([]byte(raw), &messages); err != nil {
+		return chat.ToolCall{}, false
+	}
+	for _, m := range messages {
+		if m.Role != chat.RoleAssistant {
+			continue
+		}
+		for _, c := range m.ToolCalls {
+			if c.ID == callID {
+				return c, true
+			}
+		}
+	}
+	return chat.ToolCall{}, false
+}
+
+// ApproveCall 落「批准」决策并续跑挂起中的会话(engine.CallApprover 契约)。
+//
+// 与 Run 同构的编排:每会话串行闸排队;ctx 装配(sink/usage/scope/预审批)
+// ;loop.Approve 内部走标准施加面(账本 approved→executing→outcome,副作用
+// 闸保证不重复施加),续跑直到终态——SSE 走同一 ctx sink,事件词表不变。
+func (e *goagentEngine) ApproveCall(ctx context.Context, sess engine.Session, callID string) (<-chan engine.Event, context.CancelFunc, error) {
+	ctx, cancel := context.WithCancel(ctx)
+
+	out := make(chan engine.Event, 64)
+	emit := func(ev engine.Event) {
+		select {
+		case out <- ev:
+		case <-ctx.Done():
+		}
+	}
+	var full strings.Builder
+	ctx = withEventSink(ctx, func(ev engine.Event) {
+		if ev.Type == engine.EventDelta {
+			full.WriteString(ev.Content)
+		}
+		emit(ev)
+	})
+	ctx = ctxscope.With(ctx, usageKey, &engine.Usage{})
+	ctx = tools.WithScope(ctx, sess)
+
+	lock := e.lockFor(sess.SessionID())
+	async.GoSafe(func() {
+		defer close(out)
+		defer cancel()
+		defer func() {
+			if rec := recover(); rec != nil {
+				emit(engine.Event{Type: engine.EventError, Content: fmt.Sprintf("内部错误: %v", rec)})
+				logger.Error("ai approve panic", "panic", rec, "session", sess.SessionID())
+			}
+		}()
+		select {
+		case lock <- struct{}{}:
+		case <-ctx.Done():
+			return
+		}
+		defer func() { <-lock }()
+
+		// 预审批注入:从快照取挂起调用的参数,注入 ctx 让 dangerGuard 放行
+		// (闸时刻已判角色/策略;用户已确认)。
+		call, ok := pendingCallFromStore(ctx, e.checks, sess.SessionID(), callID)
+		if !ok {
+			emit(engine.Event{Type: engine.EventError, Content: "待确认调用在会话里找不到(可能已过期),请重新发起"})
+			return
+		}
+		ctx = tools.WithPreApproval(ctx, call.Name, call.Arguments)
+
+		loop, detachTrace, err := e.buildLoop()
+		if err != nil {
+			emit(engine.Event{Type: engine.EventError, Content: errText(err)})
+			return
+		}
+		defer detachTrace()
+		res, err := loop.Approve(ctx, sess.SessionID(), callID, true)
+		if err != nil {
+			emit(engine.Event{Type: engine.EventError, Content: errText(err)})
+			return
+		}
+		if strings.TrimSpace(full.String()) != "" {
+			sess.Append("assistant", full.String())
+		} else if res.Final != "" {
+			sess.Append("assistant", res.Final)
+		}
+		usage := usageFromCtx(ctx)
+		done := engine.Event{Type: engine.EventDone, Usage: usage}
+		if len(res.Uncertain) > 0 {
+			done.Content = fmt.Sprintf("警告: %d 个工具结果未知(需对账后才能重试)", len(res.Uncertain))
+		}
+		emit(done)
+	})
+	return out, cancel, nil
+}
+
 // lockFor 取(或建)会话串行闸。
 func (e *goagentEngine) lockFor(id string) chan struct{} {
 	e.mu.Lock()
@@ -464,14 +630,12 @@ func (e *goagentEngine) Run(ctx context.Context, sess engine.Session, in engine.
 		}
 		defer func() { <-lock }()
 
-		loop, err := agentloop.New(agentloop.Config{
-			Model:   e.model,
-			Tools:   e.pipe,
-			Store:   e.checks,
-			Journal: e.journal,
-			Budget:  e.budget,
-			System:  BuildPrompt(e.memManifest),
-		})
+		loop, detachTrace, err := e.buildLoop()
+		if err != nil {
+			emit(engine.Event{Type: engine.EventError, Content: errText(err)})
+			return
+		}
+		defer detachTrace()
 		if err != nil {
 			emit(engine.Event{Type: engine.EventError, Content: errText(err)})
 			return
@@ -480,6 +644,19 @@ func (e *goagentEngine) Run(ctx context.Context, sess engine.Session, in engine.
 		if err != nil {
 			// ctx 取消上抛为错误:快照已持久化,下次同 sessionID 再 Run 即恢复。
 			emit(engine.Event{Type: engine.EventError, Content: errText(err)})
+			return
+		}
+		// 挂起等审批:映射回 SSE tool_confirm(词表零变化;Token=callID,
+		// 96 位随机熵与旧确认令牌同级)。前端确认后经 ApproveCall 续跑。
+		if res.Status == agentloop.StatusAwaitingApproval {
+			call, ok := pendingCallFromStore(ctx, e.checks, sess.SessionID(), res.PendingCallID)
+			ev := engine.Event{Type: engine.EventToolConfirm, Token: res.PendingCallID}
+			if ok {
+				ev.Tool = call.Name
+				ev.Args = strutil.Truncate(call.Arguments, 300)
+			}
+			emit(ev)
+			emit(engine.Event{Type: engine.EventDone})
 			return
 		}
 		usage := usageFromCtx(ctx)
