@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,15 +140,30 @@ func TestRunner_ToolLoop_WithConfirm(t *testing.T) {
 	assert.NotEmpty(t, confirm.Token)
 	assert.Empty(t, m.RunTaskKey(), "未确认不执行")
 
-	// 确认直达执行(不经模型)
-	out, err := r.ExecuteConfirmed(authz.WithRole(context.Background(), authz.RoleAdmin), sess, "run_task", confirm.Token)
+	// 批准续跑(审批闸形态):标准施加面执行,事件流同 Run 词表。
+	ch2, cancel2, err := r.ApproveCall(authz.WithRole(context.Background(), authz.RoleAdmin), sess, confirm.Token)
 	require.NoError(t, err)
-	assert.Contains(t, out, `"status":"ok"`)
+	_, approveEvents := drainEvents(t, ch2)
+	cancel2()
+	var executed bool
+	for _, ev := range approveEvents {
+		if ev.Type == "tool_end" && ev.Tool == "run_task" && strings.Contains(ev.Result, `"status":"ok"`) {
+			executed = true
+		}
+		if ev.Type == "error" {
+			t.Fatalf("批准续跑不应报错: %s", ev.Content)
+		}
+	}
+	assert.True(t, executed, "确认后应真实执行")
 	assert.Equal(t, "t1", m.RunTaskKey())
 
-	// 令牌一次性:再次执行报错
-	_, err = r.ExecuteConfirmed(authz.WithRole(context.Background(), authz.RoleAdmin), sess, "run_task", confirm.Token)
-	assert.Error(t, err)
+	// callID 一次性:同一挂起调用再次批准 → loop 判「不在挂起状态」→ error 事件。
+	ch3, cancel3, err := r.ApproveCall(authz.WithRole(context.Background(), authz.RoleAdmin), sess, confirm.Token)
+	require.NoError(t, err)
+	events3 := drainEventsTolerant(t, ch3)
+	cancel3()
+	assert.NotEmpty(t, events3)
+	assert.Equal(t, "error", events3[len(events3)-1].Type, "重复批准应报错")
 }
 
 func TestRunner_Busy(t *testing.T) {

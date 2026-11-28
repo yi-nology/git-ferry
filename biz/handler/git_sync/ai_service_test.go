@@ -162,7 +162,8 @@ func TestAIChat_ConfirmFlow(t *testing.T) {
 	r := agent.NewRunner(eng, 2)
 	base := startAITestServer(t, r)
 
-	// 第一轮:模型调 run_task → tool_confirm
+	// 第一轮:模型调 run_task → 审批闸挂起 → tool_confirm。
+	// 闸先于 Handler:工具从未启动(无 tool_start),确认卡由挂起映射发出。
 	resp := postChat(t, base, `{"message":"同步 t1"}`)
 	require.Equal(t, http.StatusOK, resp.StatusCode)
 	buf := new(bytes.Buffer)
@@ -170,7 +171,7 @@ func TestAIChat_ConfirmFlow(t *testing.T) {
 	require.NoError(t, err)
 	body := buf.String()
 
-	assert.Contains(t, body, "event:tool_start")
+	assert.NotContains(t, body, "event:tool_start")
 	assert.Contains(t, body, "event:tool_confirm")
 	assert.Contains(t, body, "event:done")
 	assert.Empty(t, mock.RunTaskKey(), "未确认不得执行")
