@@ -13,7 +13,7 @@ require (
 	github.com/hertz-contrib/requestid v1.1.0
 	github.com/hertz-contrib/sse v0.1.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/oagentkit/agent v0.16.0
+	github.com/oagentkit/agent v0.17.0
 	github.com/oagentkit/guardx v0.30.0
 	github.com/oekit/authx v0.14.0
 	github.com/oekit/bootstrap v0.7.15
@@ -31,7 +31,7 @@ require (
 	github.com/yi-nology/git-ferry-core v0.64.0
 	github.com/yi-nology/go-git-platform v1.2.0
 	github.com/yi-nology/goagent-kernel v0.80.0
-	github.com/yi-nology/goagent-runtime v0.9.0
+	github.com/yi-nology/goagent-runtime v0.10.0
 	golang.org/x/time v0.16.0
 	gopkg.in/yaml.v3 v3.0.1
 	gorm.io/gorm v1.31.2

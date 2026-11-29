@@ -3,13 +3,15 @@
 // 只做投递、事件映射与确认续跑。与单机形态(goagent_engine.go)的差异
 // 全部有据:
 //
-//   - 流式 delta:worker 侧 emitDelta 在 Joint+无 Bus 下按上游口径丢弃
-//     ⇒ cluster 无 token 级流式,终答以单条 delta 回传;
+//   - 流式 delta:经 v0.10.0 的 Config.DeltaSink 缝——执行副本收到逐片
+//     增量直写自有流表(ai_stream_deltas),SSE 侧与事件面同 tick 轮询读
+//     (跨副本通道 = PG,由宿主选,runtime 不绑定);
 //   - 事件面真相在 PG:Run/Approve 直接轮询 Events().ListAfter(投递前
 //     基线游标)映射 SSE,顺序确定(结果事件 ID 最大);Observer 只喂
 //     trace 投影(启动时从事件面重放,轨迹跨重启可重建);
-//   - 审批闸跑在 worker(无请求 ctx):角色/权限档经 ai_session_authz 表
-//     传输(投递前写入,闸内 ctx 取不到时回读,fail-closed);
+//   - 审批闸跑在 worker(无请求 ctx):角色/权限档经 v0.10.0 的
+//     TaskIdentity→Task.Tenant→GateIdentity 缝随任务携带,执行前注入 ctx,
+//     闸与工具读到与单机同源的身份面(没带身份 = 拒绝,fail-closed);
 //   - 会话历史/挂起态在 PG:重建(RebuildSession)与挂起期消息暂存
 //     (ai_session_parked)都走本副本自有 pgxpool。
 //
@@ -30,6 +32,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/oekit/concurrency/async"
+	"github.com/oekit/pkg/ctxscope"
 	"github.com/oekit/pkg/errors"
 
 	"github.com/cloudwego/eino-ext/components/model/openai"
@@ -177,6 +180,11 @@ func NewGoagentClusterEngineWithModel(cfg *Config, cm model.BaseModel[*schema.Me
 		ApprovalGate: e.approvalGate,
 		// 事件转发步长:trace 新鲜度上界( SSE 不依赖它)。
 		PollInterval: 200 * time.Millisecond,
+		// v0.10.0 三缝(#61/#63):增量交宿主通道;身份随任务携带并在
+		// 执行前恢复进 ctx(闸/工具与单机同源读取)。
+		DeltaSink:    e.publishDelta,
+		TaskIdentity: encodeClusterIdentity,
+		GateIdentity: decodeClusterIdentity,
 	}, dsn)
 	if err != nil {
 		pool.Close()
@@ -192,21 +200,24 @@ func NewGoagentClusterEngineWithModel(cfg *Config, cm model.BaseModel[*schema.Me
 	return e, nil
 }
 
-// ensureClusterTables 本副本自有表(幂等):会话授权面 + 挂起期消息暂存。
+// ensureClusterTables 本副本自有表(幂等):流式增量面 + 挂起期消息暂存。
 // cluster 参考表由 cluster.New 的 pgstore.EnsureSchema 负责,不重复建。
+// (身份面不再用表——v0.10.0 起随 Task.Tenant 携带,见 encodeClusterIdentity。)
 func ensureClusterTables(ctx context.Context, pool *pgxpool.Pool) error {
 	for _, ddl := range []string{
-		`CREATE TABLE IF NOT EXISTS ai_session_authz (
-			session_id TEXT PRIMARY KEY,
-			role       TEXT NOT NULL DEFAULT '',
-			perm_mode  TEXT NOT NULL DEFAULT '',
-			updated_at BIGINT NOT NULL DEFAULT 0
-		)`,
 		`CREATE TABLE IF NOT EXISTS ai_session_parked (
 			session_id TEXT PRIMARY KEY,
 			message    TEXT NOT NULL,
 			updated_at BIGINT NOT NULL DEFAULT 0
 		)`,
+		`CREATE TABLE IF NOT EXISTS ai_stream_deltas (
+			seq        BIGSERIAL PRIMARY KEY,
+			session_id TEXT NOT NULL,
+			payload    TEXT NOT NULL,
+			created_at BIGINT NOT NULL DEFAULT 0
+		)`,
+		`CREATE INDEX IF NOT EXISTS ai_stream_deltas_session
+		 ON ai_stream_deltas (session_id, seq)`,
 	} {
 		if _, err := pool.Exec(ctx, ddl); err != nil {
 			return errors.Wrap(err, "初始化 cluster 自有表失败")
@@ -346,40 +357,57 @@ func (p *pgParked) Clear(ctx context.Context, sessionID string) error {
 	return nil
 }
 
-// ---- 会话授权面(角色/权限档:投递时写,worker 闸回读) ----
+// ---- 会话身份(随任务携带:v0.10.0 TaskIdentity→Tenant→GateIdentity) ----
 
-// writeAuthz 投递前落会话授权面。worker 侧的审批闸拿不到请求 ctx,
-// 这张表是它判定角色/权限档的唯一来源(见 approvalGate)。
-func (e *clusterEngine) writeAuthz(ctx context.Context, sessionID, role, permMode string) error {
-	_, err := e.pool.Exec(ctx,
-		`INSERT INTO ai_session_authz (session_id, role, perm_mode, updated_at)
-		 VALUES ($1, $2, $3, extract(epoch from now())::bigint)
-		 ON CONFLICT (session_id) DO UPDATE SET
-		   role = EXCLUDED.role, perm_mode = EXCLUDED.perm_mode, updated_at = EXCLUDED.updated_at`,
-		sessionID, role, permMode)
-	if err != nil {
-		return errors.Wrap(err, "落会话授权面失败", "session", sessionID)
-	}
-	return nil
+// clusterIdentity 任务携带的会话身份(Tenant 载荷;开放键,宿主编解码)。
+type clusterIdentity struct {
+	Role     string `json:"role"`
+	PermMode string `json:"perm_mode"`
 }
 
-// readAuthz 读会话授权面;found=false = 无记录(异常:投递前必写)。
-func (e *clusterEngine) readAuthz(ctx context.Context, sessionID string) (role, permMode string, found bool, err error) {
-	err = e.pool.QueryRow(ctx,
-		`SELECT role, perm_mode FROM ai_session_authz WHERE session_id = $1`,
-		sessionID).Scan(&role, &permMode)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return "", "", false, nil
+// identityKey Run 把本轮身份放进 ctx,供 Submit 内的 TaskIdentity 读取
+// (TaskIdentity 是 Config 级闭包,拿不到本次 sess——经 ctx 传递)。
+var identityKey = ctxscope.NewKey[clusterIdentity]("git-ferry/agent.clusterIdentity")
+
+// encodeClusterIdentity TaskIdentity 缝:把 ctx 里的会话身份编进 Task.Tenant。
+func encodeClusterIdentity(ctx context.Context, _, _ string) string {
+	id, ok := ctxscope.From(ctx, identityKey)
+	if !ok {
+		return ""
 	}
+	b, err := json.Marshal(id)
 	if err != nil {
-		return "", "", false, errors.Wrap(err, "读会话授权面失败", "session", sessionID)
+		logger.Warn("cluster 身份载荷编码失败", "error", err)
+		return ""
 	}
-	return role, permMode, true, nil
+	return string(b)
 }
 
-// permScope 只带权限档的最小 SessionScope:worker 闸里把 ai_session_authz
-// 回读的档位喂给 PolicyVerdict。其余能力在 worker 侧本就不存在(确认链路
-// 只在本副本执行)——如实返回存不住/空,不假装成功。
+// decodeClusterIdentity GateIdentity 缝:执行前把 Tenant 恢复进 ctx
+// (角色 + 权限档 scope),闸与工具与单机同源读取。
+// Role 为空(没带身份的请求)⇒ 不注入 ⇒ 闸 fail-closed 拒绝。
+func decodeClusterIdentity(ctx context.Context, task taskboard.Task) context.Context { //nolint:gocritic // 上游 GateIdentity 契约按值传 Task
+	if task.Tenant == "" {
+		return ctx
+	}
+	var id clusterIdentity
+	if err := json.Unmarshal([]byte(task.Tenant), &id); err != nil {
+		logger.Warn("cluster 身份载荷解析失败", "task", string(task.ID), "error", err)
+		return ctx
+	}
+	if id.Role != "" {
+		// 损坏/伪造的角色字符串在 CanWrite 的矩阵查询里自然落到 deny。
+		ctx = authz.WithRole(ctx, authz.Role(id.Role))
+	}
+	if id.PermMode != "" {
+		ctx = tools.WithScope(ctx, permScope{mode: id.PermMode})
+	}
+	return ctx
+}
+
+// permScope 只带权限档的最小 SessionScope:GateIdentity 注入的档位经它
+// 喂给 PolicyVerdict。其余能力在 worker 侧本就不存在(确认链路只在本
+// 副本执行)——如实返回存不住/空,不假装成功。
 type permScope struct {
 	mode string
 }
@@ -397,43 +425,21 @@ func (p permScope) PermissionMode() string              { return p.mode }
 var _ tools.SessionScope = permScope{}
 
 // approvalGate 危险工具执行前的三态审批闸(cluster 版)。判定顺序与单机
-// 同源(角色 → 策略档 → suspend),差异只在数据来源:
-//   - 角色:ctx **显式**带了就用它(确认续跑面);worker 路径 ctx 没带
-//     角色(缺省 readonly 是兜底不是事实)⇒ 回读 ai_session_authz;
-//     读失败 fail-closed 上抛本轮失败;
-//   - 权限档:ctx scope 有取 scope 的,否则同样回读授权面;
-//   - 授权面无记录且 ctx 也没带角色 ⇒ 无法证明获准 ⇒ 拒绝(不放行)。
+// 完全同源(角色 → 策略档 → suspend),身份来源:
+//   - worker 侧:GateIdentity 已把 Task.Tenant 恢复进 ctx(角色 + 权限档
+//     scope);确认续跑面本来就有请求 ctx——两条路径闸代码零分叉;
+//   - ctx 没带身份(Tenant 空/编码缺失)= 不可证明获准 ⇒ 拒绝(fail-closed)。
 //
-// ★ 为什么必须用 RoleFromContextOk 而不是 RoleFromContext:后者缺省回落
-// readonly(安全侧兜底),worker 的 lease ctx 永远「看起来是 readonly」——
-// 用它判断会永远不回读授权面,admin 的会话在 worker 侧全被误拒(实测踩过)。
+// ★ 用 RoleFromContextOk 而不是 RoleFromContext:后者缺省回落 readonly
+// (安全侧兜底),分不清「真没带身份」与「显式 readonly」——前者要拒绝,
+// 后者本来就该拒绝,但语义必须可辨(注入面按「有没有身份」决策)。
 func (e *clusterEngine) approvalGate(ctx context.Context, sessionID string, call chat.ToolCall) (agentloop.Approval, error) {
 	role, hasRole := authz.RoleFromContextOk(ctx)
-	permMode := ""
-	if sc := tools.ScopeFrom(ctx); sc != nil {
-		permMode = sc.PermissionMode()
-	}
-	if !hasRole || permMode == "" {
-		r, m, found, err := e.readAuthz(ctx, sessionID)
-		if err != nil {
-			return agentloop.ApprovalDeny, err // 读不到授权面 ⇒ 不可证明获准
-		}
-		if found {
-			// ctx 显式带了角色时绝不用授权面抬权(readonly 请求不能
-			// 因为同会话早前是 admin 就变可写)。
-			if !hasRole {
-				role = authz.Role(r)
-			}
-			if permMode == "" {
-				permMode = m
-			}
-		}
+	if !hasRole {
+		return agentloop.ApprovalDeny, nil
 	}
 	if !authz.CanWrite(role) {
 		return agentloop.ApprovalDeny, nil
-	}
-	if permMode != "" {
-		ctx = tools.WithScope(ctx, permScope{mode: permMode})
 	}
 	if act, _ := e.reg.PolicyVerdict(ctx, call.Name); act == tools.ActionDenied {
 		logger.Info("cluster 审批闸拒绝(策略档)", "tool", call.Name, "session", sessionID)
@@ -476,10 +482,16 @@ func (e *clusterEngine) Run(ctx context.Context, sess engine.Session, in engine.
 			logger.Warn("挂起期消息暂存失败", "error", perr, "session", sessionID)
 		}
 	}
-	if err := e.writeAuthz(ctx, sessionID, string(authz.RoleFromContext(ctx)), sess.PermissionMode()); err != nil {
-		cancel()
-		return nil, nil, err
+	// 本轮身份放进 ctx:TaskIdentity(Config 级闭包)在 Submit 内读它,
+	// 编码进 Task.Tenant 随任务跨副本;没带角色的请求编码为空 Role,
+	// 执行侧不注入 ⇒ 闸 fail-closed 拒绝。
+	id := clusterIdentity{PermMode: sess.PermissionMode()}
+	if role, ok := authz.RoleFromContextOk(ctx); ok {
+		id.Role = string(role)
 	}
+	ctx = ctxscope.With(ctx, identityKey, id)
+	// 流表清残留(上一轮漏读/崩溃遗留);顺带清 1 天前的全局残留。
+	e.purgeStream(ctx, sessionID)
 	// 基线在投递前:本轮结果事件必然在它之后(事件 ID 单调无空洞)。
 	since, err := e.cl.ResultCursor(ctx)
 	if err != nil {
@@ -508,10 +520,13 @@ func (e *clusterEngine) Run(ctx context.Context, sess engine.Session, in engine.
 	return out, cancel, nil
 }
 
-// consumeRun 轮询事件面直到结果事件(或超时/取消),逐条映射 SSE。
+// consumeRun 轮询事件面 + 流表直到结果事件(或超时/取消),逐条映射 SSE。
+// 顺序:每 tick 先排干流表增量、再读事件面——结果事件是本轮最后落库的
+// (worker 同步:增量写完才 Finish),先增量后事件保证 done 前 delta 不丢。
 func (e *clusterEngine) consumeRun(ctx context.Context, sess engine.Session, since uint64, emit func(engine.Event)) {
 	sessionID := sess.SessionID()
 	cursor := since
+	var deltaCursor int64
 	deadline := time.Now().Add(clusterRunTimeout)
 	st := &clusterRunState{}
 	for {
@@ -521,6 +536,10 @@ func (e *clusterEngine) consumeRun(ctx context.Context, sess engine.Session, sin
 		}
 		if time.Now().After(deadline) {
 			emit(engine.Event{Type: engine.EventError, Content: "集群执行超时(等待结果超过 10 分钟)"})
+			return
+		}
+		if derr := e.drainDeltas(ctx, sessionID, &deltaCursor, emit); derr != nil {
+			emit(engine.Event{Type: engine.EventError, Content: errText(derr)})
 			return
 		}
 		evs, err := e.cl.Events().ListAfter(ctx, cursor, 200)
@@ -594,7 +613,8 @@ func (e *clusterEngine) emitTerminal(ctx context.Context, sess engine.Session, s
 	case contract.StatusSucceeded:
 		if strings.TrimSpace(final) != "" {
 			sess.Append("assistant", final)
-			emit(engine.Event{Type: engine.EventDelta, Content: final})
+			// 不补发 delta:终答文本已作为**流式片**经流表(DeltaSink 通道)
+			// 到前端,再发 Final 会重复(实测文本×2);此处只收尾。
 		}
 		done := engine.Event{Type: engine.EventDone, Usage: &st.usage}
 		if len(uncertain) > 0 {
@@ -625,9 +645,8 @@ func (e *clusterEngine) emitTerminal(ctx context.Context, sess engine.Session, s
 		}
 		emit(engine.Event{Type: engine.EventError, Content: msg})
 	case contract.StatusTimedOut:
-		if final != "" {
-			emit(engine.Event{Type: engine.EventDelta, Content: final})
-		}
+		// 超时:流式片可能只到半截(模型被掐),但补发 Final 同样会与
+		// 已到的片重复——收尾即可,文本面以已到片为准。
 		emit(engine.Event{Type: engine.EventDone, Usage: &st.usage})
 	default:
 		emit(engine.Event{Type: engine.EventError,
@@ -696,6 +715,9 @@ func (e *clusterEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 			System:  BuildPrompt(e.memManifest),
 			// 审批闸:续跑中再遇危险工具同样挂起(与 worker 侧同源)。
 			ApprovalGate: e.approvalGate,
+			// 续跑的流式增量同样走宿主通道(#61)——漏接则 approve 面
+			// 仍是 Joint+无 Bus 丢片,前端只见 done 不见文本(实测踩过)。
+			DeltaSink: e.publishDelta,
 			OnEmitError: func(err error) {
 				logger.Warn("cluster 事件发射失败", "error", err)
 			},
@@ -706,11 +728,18 @@ func (e *clusterEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 			return
 		}
 		st := &clusterRunState{}
+		var deltaCursor int64
+		e.purgeStream(ctx, sessionID)
 		res, aerr := loop.Approve(actx, sessionID, callID, true)
-		// Approve 返回前事件已随 Joint 提交 ⇒ 同步排干(工具卡/状态事件)。
+		// Approve 返回前事件已随 Joint 提交 ⇒ 同步排干(工具卡/状态事件);
+		// 模型流此时已结束,增量全部落库 ⇒ 流表一并排干到空。
 		e.drainSince(ctx, sessionID, &since, func(ev *eventbus.Event) bool {
 			return e.mapClusterEvent(ctx, sess, ev, st, emit)
 		})
+		if derr := e.drainDeltas(ctx, sessionID, &deltaCursor, emit); derr != nil {
+			emit(engine.Event{Type: engine.EventError, Content: errText(derr)})
+			return
+		}
 		if aerr != nil {
 			emit(engine.Event{Type: engine.EventError, Content: errText(aerr)})
 			return
@@ -743,6 +772,10 @@ func (e *clusterEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 		e.drainSince(ctx, sessionID, &since, func(ev *eventbus.Event) bool {
 			return e.mapClusterEvent(ctx, sess, ev, st, emit)
 		})
+		if derr := e.drainDeltas(ctx, sessionID, &deltaCursor, emit); derr != nil {
+			emit(engine.Event{Type: engine.EventError, Content: errText(derr)})
+			return
+		}
 		if prerr != nil {
 			emit(engine.Event{Type: engine.EventError, Content: errText(prerr)})
 			return
@@ -752,6 +785,75 @@ func (e *clusterEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 		}
 	})
 	return out, cancel, nil
+}
+
+// publishDelta DeltaSink 缝(#61):执行副本收到逐片增量,直写自有流表。
+// 只收文本片(前端 delta 词表);租约 ctx 可能已取消,写库用 WithoutCancel;
+// 观测面尽力而为——失败记日志不打断模型流。
+func (e *clusterEngine) publishDelta(ctx context.Context, sessionID string, payload map[string]any) {
+	if kind, _ := payload["kind"].(string); kind != "text" {
+		return
+	}
+	text, _ := payload["text"].(string)
+	if text == "" {
+		return
+	}
+	if _, err := e.pool.Exec(context.WithoutCancel(ctx),
+		`INSERT INTO ai_stream_deltas (session_id, payload, created_at)
+		 VALUES ($1, $2, extract(epoch from now())::bigint)`,
+		sessionID, text); err != nil {
+		logger.Warn("cluster 流式增量落库失败", "error", err, "session", sessionID)
+	}
+}
+
+// purgeStream 清本会话的流表残留(上一轮漏读/崩溃遗留)与 1 天前的全局
+// 残留(死会话不会再有 Run)。同会话串行前提下清旧行安全。
+func (e *clusterEngine) purgeStream(ctx context.Context, sessionID string) {
+	if _, err := e.pool.Exec(ctx,
+		`DELETE FROM ai_stream_deltas WHERE session_id = $1`, sessionID); err != nil {
+		logger.Warn("cluster 流表清理失败", "error", err, "session", sessionID)
+	}
+	if _, err := e.pool.Exec(ctx,
+		`DELETE FROM ai_stream_deltas WHERE created_at < extract(epoch from now())::bigint - 86400`); err != nil {
+		logger.Warn("cluster 流表过期清理失败", "error", err)
+	}
+}
+
+// drainDeltas 把本会话流表里游标之后的增量同步排干(读到空页即尽;
+// 页上限防异常环)。cursor 单调推进,重复调用不重发。
+func (e *clusterEngine) drainDeltas(ctx context.Context, sessionID string, cursor *int64, emit func(engine.Event)) error {
+	for page := 0; page < 64; page++ {
+		rows, err := e.pool.Query(ctx,
+			`SELECT seq, payload FROM ai_stream_deltas
+			 WHERE session_id = $1 AND seq > $2 ORDER BY seq LIMIT 200`,
+			sessionID, *cursor)
+		if err != nil {
+			return errors.Wrap(err, "读流式增量失败", "session", sessionID)
+		}
+		n := 0
+		for rows.Next() {
+			var seq int64
+			var text string
+			if err := rows.Scan(&seq, &text); err != nil {
+				rows.Close()
+				return errors.Wrap(err, "扫描流式增量失败")
+			}
+			if seq > *cursor {
+				*cursor = seq
+			}
+			n++
+			emit(engine.Event{Type: engine.EventDelta, Content: text})
+		}
+		if err := rows.Err(); err != nil {
+			rows.Close()
+			return errors.Wrap(err, "遍历流式增量失败")
+		}
+		rows.Close()
+		if n == 0 {
+			return nil
+		}
+	}
+	return nil
 }
 
 // drainSince 把基线之后本会话的已入库事件同步排干(handle 返回 true 提前结束)。
@@ -799,11 +901,9 @@ func (e *clusterEngine) RebuildSession(sessionID string) ([]engine.Turn, string,
 	if !ok {
 		return nil, "", false
 	}
-	perm := ""
-	if _, m, found, rerr := e.readAuthz(ctx, sessionID); rerr == nil && found {
-		perm = m
-	}
-	return out, perm, true
+	// 权限档不持久化(与单机同口径:重启回默认);身份面走任务携带
+	// (TaskIdentity),只覆盖执行期不覆盖展示期。
+	return out, "", true
 }
 
 // TraceReport 会话执行轨迹(八问)。cluster 的 Collector 由 Observer 喂,

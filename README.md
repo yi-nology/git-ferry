@@ -472,6 +472,10 @@ What matters:
   environment variable holding a PostgreSQL DSN (the DSN itself never enters config files).
   Sessions, approval state and the idempotency gate move to PG; every replica can accept
   any chat. If the env var is missing the process refuses to start (no silent fallback).
+  Streaming survives the hop (goagent-runtime v0.10.0 `DeltaSink`): the executing replica
+  writes text deltas into a PG side table and the SSE replica polls it alongside the event
+  face; request identity (role / permission mode) rides `Task.Tenant` and is injected back
+  into the worker context before the approval gate — same gate code as single-machine.
 
 - **No domain tools to rewrite**: the external agent connects back to this service's `/mcp`
   over MCP, so all 42 tools (sync / mirror / ops / history sync) are available as-is.
