@@ -72,8 +72,19 @@ func buildAIEngine(cfg *agent.Config, apiKey string, svc tools.SyncService,
 		eng, err = acp.NewEngine(&c)
 
 	default:
-		// 内置后端:goagent-runtime 可恢复回合循环(SQLite 检查点,重启可续跑)。
-		// 路径由入口按数据目录派生(main.go);这里再兜一层底,防直接构造。
+		// 内置后端,两种形态:
+		//   - 配了 cluster_dsn_env(环境变量有 DSN)⇒ cluster 多副本
+		//     (任务板/事件面/副作用闸在 PG,副本无状态);
+		//   - 否则单机(SQLite 检查点,重启可续跑)。
+		// DSN 只从环境变量读(密钥纪律);变量名配了但环境变量没设 ⇒
+		// fail fast,不静默降级回单机 —— 「以为在跑集群」是最难查的故障。
+		if env := cfg.ClusterDSNEnv; env != "" {
+			dsn := os.Getenv(env)
+			if dsn == "" {
+				return nil, errors.Newf("cluster_dsn_env=%s 但环境变量未设置(cluster DSN 只进环境变量)", env)
+			}
+			return agent.NewGoagentClusterEngine(cfg, apiKey, svc, dsn)
+		}
 		db := cfg.AgentDB
 		if db == "" {
 			db = "data/agent-sessions.db"

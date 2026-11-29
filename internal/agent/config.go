@@ -50,6 +50,13 @@ type Config struct {
 	AgentDB string `yaml:"agent_db"`
 	// HistoryMax 会话保留的最大消息轮数,超出后压缩(0=默认 40)
 	HistoryMax int `yaml:"history_max"`
+	// ClusterDSNEnv cluster 形态的 PG 连接串**环境变量名**(backend=internal
+	// 且设置它 ⇒ 走 cluster 引擎:多副本 worker 共享任务板与事件面)。
+	// 密钥纪律:DSN 本体只进环境变量 —— yaml/设置文件/界面里只有变量名。
+	// 这三个基础设施字段(memory_path/agent_db/cluster_dsn_env)不进
+	// Settings 覆盖层:入口在 ToConfig 后从 yaml 段回填(见 main.buildRunner),
+	// 保证 yaml 是唯一权威、界面保存不会把它们冻死。
+	ClusterDSNEnv string `yaml:"cluster_dsn_env"`
 	// MemoryManifest 运行时注入的记忆摘要(不进 yaml)
 	MemoryManifest string `yaml:"-"`
 

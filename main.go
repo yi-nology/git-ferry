@@ -92,6 +92,18 @@ func main() {
 			return nil, nil
 		}
 		cfg := st.ToConfig()
+		// yaml-only 基础设施字段(界面不可改、不进设置文件覆盖层):从启动
+		// 时的 yaml 段回填 —— ToConfig 从零构造会把它们全丢(memory_path/
+		// agent_db 配了不生效的坑,cluster_dsn_env 同此)。
+		if cfg.MemoryPath == "" {
+			cfg.MemoryPath = yamlAI.MemoryPath
+		}
+		if cfg.AgentDB == "" {
+			cfg.AgentDB = yamlAI.AgentDB
+		}
+		if cfg.ClusterDSNEnv == "" {
+			cfg.ClusterDSNEnv = yamlAI.ClusterDSNEnv
+		}
 		apiKey := st.APIKey
 		if apiKey == "" {
 			apiKey = agent.APIKeyFromEnv()

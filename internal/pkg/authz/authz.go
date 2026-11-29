@@ -103,3 +103,18 @@ func RoleFromContext(ctx context.Context) Role {
 	}
 	return RoleReadonly
 }
+
+// RoleFromContextOk 取 ctx 里的角色,并报告它是否**显式存在**。
+//
+// 与 RoleFromContext 的区别:缺省回落 readonly 是「安全侧兜底」,但有的
+// 调用方(如集群审批闸)需要区分「请求真的带了 readonly」与「根本没带
+// 角色」—— 后者要回读会话授权面补齐,前者绝不能被授权面抬权。
+func RoleFromContextOk(ctx context.Context) (Role, bool) {
+	if ctx == nil {
+		return RoleReadonly, false
+	}
+	if r, ok := ctxscope.From(ctx, roleKey); ok && r != "" {
+		return r, true
+	}
+	return RoleReadonly, false
+}

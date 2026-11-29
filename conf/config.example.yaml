@@ -91,6 +91,13 @@ log:
 #     timeout_seconds: 60     # 可选,默认 60
 #     max_concurrent_chats: 4 # 可选,默认 4
 #     agent_db: var/agent-sessions.db # 可选;会话检查点库(SQLite WAL),空 = 记忆文件同目录
+#     cluster_dsn_env: GIT_FERRY_AI_PG_DSN
+#                              # 可选;配置后内置后端切 **cluster 多副本形态**
+#                              # (任务板/会话历史/副作用闸全在 PG,副本无状态,
+#                              #  可横向扩;不配则单机 SQLite)。
+#                              # 填 PG 连接串的**环境变量名** —— DSN 本体只进
+#                              # 环境变量(密钥纪律);变量名配了但环境变量没设
+#                              # ⇒ 启动 fail-fast,不静默降级回单机。
 #
 # —— 形态二:外部 coding agent(acpx CLI 驱动)——
 #   需要本机装好 acpx(npm i -g acpx)与对应 agent(如 mcode / claude / codex)。

@@ -1,6 +1,7 @@
 package authz
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -27,4 +28,22 @@ func TestRoleMatrix_SnapshotDeterministic(t *testing.T) {
 	first := MatrixSnapshot()
 	assert.NotEmpty(t, first)
 	assert.Equal(t, first, MatrixSnapshot(), "同一矩阵的快照必须稳定（审计/诊断可比对）")
+}
+
+// TestRoleFromContextOk 显式存在性:与 RoleFromContext 的缺省回落区分开 ——
+// 集群审批闸靠它决定「要不要回读会话授权面」,分不清就会把 worker 侧
+// 没带角色的请求误当 readonly(实测踩过:admin 会话在 worker 全被拒)。
+func TestRoleFromContextOk(t *testing.T) {
+	r, ok := RoleFromContextOk(context.Background())
+	assert.False(t, ok, "没带角色必须可辨识")
+	assert.Equal(t, RoleReadonly, r, "缺省仍是安全侧回落")
+
+	r, ok = RoleFromContextOk(WithRole(context.Background(), RoleAdmin))
+	assert.True(t, ok)
+	assert.Equal(t, RoleAdmin, r)
+
+	// 显式 readonly 与「没带」必须可区分:前者绝不能被授权面抬权。
+	r, ok = RoleFromContextOk(WithRole(context.Background(), RoleReadonly))
+	assert.True(t, ok)
+	assert.Equal(t, RoleReadonly, r)
 }

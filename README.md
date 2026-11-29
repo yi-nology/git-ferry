@@ -446,6 +446,7 @@ Enable under **System → AI Assistant**: pick a preset (OpenAI / DashScope / De
 | Method | Path | Notes |
 |--------|------|-------|
 | GET | `/api/v1/ai/status` | 501 = disabled |
+| GET | `/api/v1/ai/trace` | session execution trace (runs / slowest tool / failures / pause reason / usage); in-process, cleared on restart |
 | POST | `/api/v1/ai/chat` | SSE chat |
 | GET | `/api/v1/ai/config` | config (key masked) |
 | POST | `/api/v1/ai/config` | save + hot reload |
@@ -460,11 +461,17 @@ driven over [ACP](https://agentclientprotocol.com) (Agent Client Protocol — JS
 
 | Backend | Shape | Use when |
 |---------|-------|----------|
-| `internal` | built-in eino assistant, in-process OpenAI-compatible endpoint | you already run an in-cluster model / vLLM |
+| `internal` | built-in eino assistant, in-process OpenAI-compatible endpoint | you already run in an in-cluster model / vLLM |
+| `internal` + `cluster_dsn_env` | same assistant, but the execution plane runs on a **PostgreSQL-backed multi-replica cluster** (task board / session history / side-effect gate in PG; replicas are stateless) | you scale the API horizontally |
 | `acpx` | external agent via the [acpx](https://github.com/openclaw/acpx) CLI | one command surface for 20+ agents, no protocol code to write |
 | `stdio` | external agent, native ACP, we act as the client | you need the **permission card** and the **agent-side session id** |
 
 What matters:
+
+- **Cluster form of the built-in backend**: set `ai.cluster_dsn_env` to the *name* of an
+  environment variable holding a PostgreSQL DSN (the DSN itself never enters config files).
+  Sessions, approval state and the idempotency gate move to PG; every replica can accept
+  any chat. If the env var is missing the process refuses to start (no silent fallback).
 
 - **No domain tools to rewrite**: the external agent connects back to this service's `/mcp`
   over MCP, so all 42 tools (sync / mirror / ops / history sync) are available as-is.
