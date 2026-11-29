@@ -50,12 +50,17 @@ type Session struct {
 	muMsgs sync.Mutex
 }
 
-// SessionStore 内存会话存储。服务重启即失效(前端收到 404 后重开会话)。
+// SessionStore 内存会话存储。缺省服务重启即失效(前端收到 404 后重开会话);
+// 注入 rebuilder 后,内存 miss/过期会先尝试从持久化检查点重建(见 Get)。
 type SessionStore struct {
 	mu        sync.Mutex
 	sessions  map[string]*Session
 	ttl       time.Duration
 	maxRounds int
+	// rebuilder 可选重建钩子(后端有持久化检查点时由 Runner 注入):
+	// 内存 miss/过期时把检查点历史投影回来,同一 session_id 继续聊。
+	// nil = 旧行为(重启即 404)。
+	rebuilder func(id string) (msgs []Message, permMode string, ok bool)
 }
 
 func NewSessionStore(ttl time.Duration, maxRounds int) *SessionStore {
@@ -75,18 +80,44 @@ func (st *SessionStore) Create() *Session {
 	return s
 }
 
-// Get 取会话;不存在或超过 TTL 返回 ErrSessionNotFound(过期即删)。
+// SetRebuilder 注入重建钩子(可选;nil = 重启即 404 的旧行为)。
+// 由 Runner 构造时按后端可选能力(engine.SessionRebuilder)装配。
+func (st *SessionStore) SetRebuilder(fn func(id string) (msgs []Message, permMode string, ok bool)) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.rebuilder = fn
+}
+
+// Get 取会话。内存 miss 或超过 TTL 时走重建钩子:后端检查点还在 ⇒
+// 把历史投影回来(同一 session_id 继续聊,拿到全新 TTL);重建也不成立
+// 才 ErrSessionNotFound。过期的内存行先删再重建,不留半截状态。
+//
+// 重建在锁内执行:rebuilder 只做一次检查点读(无 SessionStore 重入),
+// 换取「同 id 并发 Get 只重建一次」的原子性。
 func (st *SessionStore) Get(id string) (*Session, error) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	s, ok := st.sessions[id]
-	if !ok {
+	if ok {
+		if time.Since(s.LastAt) <= st.ttl {
+			return s, nil
+		}
+		delete(st.sessions, id) // 过期即删;重建成功则以全新 TTL 回注
+	}
+	if st.rebuilder == nil {
 		return nil, ErrSessionNotFound
 	}
-	if time.Since(s.LastAt) > st.ttl {
-		delete(st.sessions, id)
+	msgs, permMode, built := st.rebuilder(id)
+	if !built {
 		return nil, ErrSessionNotFound
 	}
+	// 与 Append 同口径:超限淘汰最旧,重建出的输入面不比活跃会话宽。
+	if maxMsgs := st.maxRounds * 2; len(msgs) > maxMsgs {
+		msgs = msgs[len(msgs)-maxMsgs:]
+	}
+	now := time.Now()
+	s = &Session{ID: id, Messages: msgs, CreatedAt: now, LastAt: now, permMode: permMode, store: st}
+	st.sessions[id] = s
 	return s, nil
 }
 

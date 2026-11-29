@@ -2,13 +2,24 @@ package toolstest
 
 import (
 	"context"
-	"github.com/oekit/pkg/errors"
+	"fmt"
 	"sync"
+	"sync/atomic"
+
+	"github.com/oekit/pkg/errors"
 
 	"github.com/cloudwego/eino/components/model"
 	"github.com/cloudwego/eino/schema"
 	"github.com/oekit/concurrency/async"
 )
+
+// fakeCallSeq FakeModel 工具调用 ID 的进程内单调序号。
+//
+// ID 必须**进程内唯一**:它会原样进 pipeline 幂等键(agentloop 只在模型
+// 没给 ID 时才铸造)—— 全引擎共用 "call-1" 会在副作用闸判「同 Key 动作
+// 身份冲突」(cluster 的 PG 闸是全局键空间,实测踩过;单机测试各自独立
+// 内存后端所以以前没炸)。
+var fakeCallSeq atomic.Uint64
 
 // FakeStep 脚本步骤:toolName 非空 → 本轮发起工具调用;否则输出最终文本。
 type FakeStep struct {
@@ -67,7 +78,7 @@ func (f *FakeModel) Generate(ctx context.Context, _ []*schema.Message, _ ...mode
 		return &schema.Message{
 			Role: schema.Assistant,
 			ToolCalls: []schema.ToolCall{{
-				ID:       "call-1",
+				ID:       fmt.Sprintf("call-fake-%d", fakeCallSeq.Add(1)),
 				Type:     "function",
 				Function: schema.FunctionCall{Name: step.ToolName, Arguments: step.ToolArgs},
 			}},

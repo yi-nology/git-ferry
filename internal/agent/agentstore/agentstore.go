@@ -13,7 +13,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"sync"
+	"time"
 
+	"github.com/oekit/concurrency/loop"
 	"github.com/oekit/pkg/errors"
 
 	"github.com/yi-nology/goagent-kernel/checkpoint"
@@ -23,19 +26,25 @@ import (
 	_ "github.com/glebarez/go-sqlite"
 )
 
-// ensureSchema 建表语句(幂等)。
+// ensureSchema 建表语句(幂等)。updated_at 为 TTL 清理锚点(见 janitor.go)。
 const ensureSchema = `
 CREATE TABLE IF NOT EXISTS agent_snapshots (
 	run_id  TEXT PRIMARY KEY,
 	seq     INTEGER NOT NULL,
 	status  TEXT NOT NULL DEFAULT '',
 	done    TEXT NOT NULL DEFAULT '[]',
-	fields  TEXT NOT NULL DEFAULT '{}'
+	fields  TEXT NOT NULL DEFAULT '{}',
+	updated_at INTEGER NOT NULL DEFAULT 0
 )`
 
 // Store 会话检查点存储(SQLite WAL)。实现 kernel checkpoint.StoreCAS。
 type Store struct {
 	db *sql.DB
+
+	// janitor 生命周期(StartJanitor 启动,Close 停止排水)。
+	mu            sync.Mutex
+	janitorCancel context.CancelFunc
+	janitorLoop   *loop.Loop
 }
 
 // Open 打开(或建)SQLite 会话库并初始化 schema。
@@ -64,6 +73,11 @@ func Open(path string) (*Store, error) {
 	if _, err := db.Exec(ensureParkedSchema); err != nil {
 		_ = db.Close()
 		return nil, errors.Wrap(err, "初始化暂存 schema 失败")
+	}
+	// 旧库补 updated_at 列(幂等,新库建表已带列即跳过)。
+	if err := ensureUpdatedAtColumns(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
 	}
 	return &Store{db: db}, nil
 }
@@ -108,8 +122,8 @@ func (s *Store) SaveIfNewer(ctx context.Context, s2 checkpoint.Snapshot) error {
 		return errors.Wrap(err, "序列化 fields 失败")
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT OR REPLACE INTO agent_snapshots (run_id, seq, status, done, fields) VALUES (?, ?, ?, ?, ?)`,
-		s2.RunID, s2.Seq, s2.Status, string(doneJSON), string(fieldsJSON)); err != nil {
+		`INSERT OR REPLACE INTO agent_snapshots (run_id, seq, status, done, fields, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		s2.RunID, s2.Seq, s2.Status, string(doneJSON), string(fieldsJSON), time.Now().Unix()); err != nil {
 		return errors.Wrap(err, "写入快照失败", "run", s2.RunID)
 	}
 	return tx.Commit()
@@ -142,8 +156,20 @@ func (s *Store) Load(ctx context.Context, runID string) (checkpoint.Snapshot, er
 	return snap, nil
 }
 
-// Close 关库。
-func (s *Store) Close() error { return s.db.Close() }
+// Close 停 janitor(排水)并关库。幂等:重复 Close 只关一次 db。
+func (s *Store) Close() error {
+	s.mu.Lock()
+	cancel, l := s.janitorCancel, s.janitorLoop
+	s.janitorCancel, s.janitorLoop = nil, nil
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	if l != nil {
+		l.Wait() // 排水:在飞的清理轮次收尾后再关库
+	}
+	return s.db.Close()
+}
 
 // 编译期断言:Store 实现 kernel StoreCAS 契约。
 var _ checkpoint.StoreCAS = (*Store)(nil)

@@ -49,6 +49,22 @@ func NewRunner(eng engine.Engine, maxConcurrentChats int) *Runner {
 		stopCtx:  stopCtx,
 		stop:     stop,
 	}
+	// 会话重建:后端有持久化检查点 ⇒ 内存 miss/过期不直接 404,先从
+	// 检查点投影历史回来(重启后同一 session_id 继续聊)。外部 ACP 后端
+	// 不实现该能力 ⇒ 保持 404 重开的旧行为。
+	if rb, ok := eng.(engine.SessionRebuilder); ok {
+		r.sessions.SetRebuilder(func(id string) ([]Message, string, bool) {
+			turns, permMode, built := rb.RebuildSession(id)
+			if !built {
+				return nil, "", false
+			}
+			msgs := make([]Message, len(turns))
+			for i, tn := range turns {
+				msgs[i] = Message{Role: tn.Role, Content: tn.Content}
+			}
+			return msgs, permMode, true
+		})
+	}
 	// 进程级生命周期:回收再无人访问的过期会话,防内存慢涨
 	r.sessions.StartJanitor(stopCtx, 5*time.Minute)
 	return r
@@ -157,6 +173,11 @@ func (r *Runner) Run(ctx context.Context, sess *Session, userMsg string) (<-chan
 	if err != nil {
 		release()
 		cancel()
+		// 后端侧的「同会话并发投递被拒」(cluster 任务板 ErrTaken)折算成
+		// 门面的 ErrBusy,handler 统一按 429 处理。
+		if errors.Is(err, engine.ErrBusy) {
+			err = ErrBusy
+		}
 		return nil, nil, err
 	}
 

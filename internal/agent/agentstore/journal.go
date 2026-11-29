@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"strings"
+	"time"
 
 	"github.com/oekit/pkg/errors"
 
@@ -13,6 +14,7 @@ import (
 // agent_invocations 工具调用账本表(seq=AUTOINCREMENT,UNIQUE(session,call)),
 // 与 kernel/runtime 参考实现同构;账本面刻意**不参与跨面批次**——账本必须
 // 在副作用之前落库(账本续跑的前提),批次提交点在批次之后。
+// updated_at 为 TTL 清理锚点(见 janitor.go)。
 const ensureJournalSchema = `
 CREATE TABLE IF NOT EXISTS agent_invocations (
 	seq         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -24,6 +26,7 @@ CREATE TABLE IF NOT EXISTS agent_invocations (
 	state       TEXT    NOT NULL,
 	result      BLOB,
 	reason      TEXT    NOT NULL DEFAULT '',
+	updated_at  INTEGER NOT NULL DEFAULT 0,
 	UNIQUE (session_id, call_id)
 )`
 
@@ -58,10 +61,10 @@ func (j *journalStore) Plan(ctx context.Context, e invocation.Entry) error { //n
 	}
 	defer func() { _ = tx.Rollback() }()
 	res, err := tx.ExecContext(ctx,
-		`INSERT INTO agent_invocations (session_id, call_id, tool, args_digest, args, state, result, reason)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO agent_invocations (session_id, call_id, tool, args_digest, args, state, result, reason, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (session_id, call_id) DO NOTHING`,
-		e.SessionID, e.CallID, e.Tool, e.ArgsDigest, e.Args, string(e.State), e.Result, e.Reason)
+		e.SessionID, e.CallID, e.Tool, e.ArgsDigest, e.Args, string(e.State), e.Result, e.Reason, time.Now().Unix())
 	if err != nil {
 		return errors.Wrap(err, "账目落库失败", "call", e.CallID)
 	}
@@ -151,14 +154,14 @@ func (j *journalStore) Advance(ctx context.Context, sessionID, callID string, to
 	var out invocation.Entry
 	if len(preds) > 0 {
 		ph := make([]string, 0, len(preds))
-		args := []any{string(to), u.Result, u.Reason, sessionID, callID}
+		args := []any{string(to), u.Result, u.Reason, time.Now().Unix(), sessionID, callID}
 		for _, p := range preds {
 			ph = append(ph, "?")
 			args = append(args, string(p))
 		}
 		// 占位符串由 len(preds) 决定(全部是 "?"),无外部输入进 SQL 文本。
 		res, err := tx.ExecContext(ctx,
-			"UPDATE agent_invocations SET state = ?, result = ?, reason = ? "+ //nolint:gosec // 占位符只由前驱集长度生成
+			"UPDATE agent_invocations SET state = ?, result = ?, reason = ?, updated_at = ? "+ //nolint:gosec // 占位符只由前驱集长度生成
 				"WHERE session_id = ? AND call_id = ? AND state IN ("+strings.Join(ph, ",")+")",
 			args...)
 		if err != nil {

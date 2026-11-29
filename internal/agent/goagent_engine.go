@@ -28,6 +28,7 @@ import (
 	"github.com/yi-nology/goagent-runtime/chat"
 	"github.com/yi-nology/goagent-runtime/observe"
 	"github.com/yi-nology/goagent-runtime/pipeline"
+	"github.com/yi-nology/goagent-runtime/trace"
 
 	"github.com/yi-nology/git-ferry/internal/agent/agentstore"
 	"github.com/yi-nology/git-ferry/internal/agent/engine"
@@ -85,6 +86,9 @@ type goagentEngine struct {
 	// 故每 Run 新建 Loop 实例(共享 Store)+ 会话级排队,双保险。
 	locks map[string]chan struct{}
 	mu    sync.Mutex
+	// tr 执行轨迹投影(trace 八问,进程内存态):per-Run bus 的事件在
+	// buildLoop 的 observe sink 里同步喂给它,重启即清。
+	tr *trace.Collector
 }
 
 // NewGoagentEngine 生产构造:OpenAI 兼容模型(BaseURL 可指内网 vLLM/Ollama)
@@ -117,6 +121,8 @@ func NewGoagentEngineWithModelAt(cfg *Config, cm model.BaseModel[*schema.Message
 	if err != nil {
 		return nil, errors.Wrap(err, "打开 agent 会话库失败", "path", dbPath)
 	}
+	// TTL 清理会话库:防 SQLite 随会话数无限增长(Close 停止并排水)。
+	st.StartJanitor(0, 0)
 	return newGoagentEngine(cfg, cm, reg, st.Checkpoints(), st.Effects(), st.Journal(), st.Parking(), func() error { return st.Close() })
 }
 
@@ -153,6 +159,7 @@ func newGoagentEngine(cfg *Config, cm model.BaseModel[*schema.Message], reg *too
 		memManifest: cfg.MemoryManifest,
 		modelName:   cfg.Model,
 		locks:       map[string]chan struct{}{},
+		tr:          trace.NewCollector(),
 	}, nil
 }
 
@@ -284,8 +291,13 @@ func (m *goagentModel) Chat(ctx context.Context, req chat.ChatRequest) (chat.Cha
 			forward(chat.Delta{
 				Kind: chat.DeltaKindToolCall,
 				ToolCall: &chat.ToolCallFragment{
-					Index:     idx,
-					ID:        tc.ID,
+					Index: idx,
+					// ID 刻意置空:模型给的调用 ID **不可当全局幂等键**
+					// —— 提供方不保证跨会话唯一(本地推理常见 call_0/
+					// call_1 每次响应重来)。DeltaAggregator 按 Index 归组
+					// 不依赖 ID;置空后 agentloop 入历史前用 crypto/rand
+					// 铸造,与 pipeline 幂等键同源且全局唯一(cluster 的 PG
+					// 闸是全局键空间,复用 ID 会撞「同 Key 动作身份冲突」)。
 					Name:      tc.Function.Name,
 					Arguments: tc.Function.Arguments,
 				},
@@ -425,6 +437,8 @@ func (e *goagentEngine) buildLoop() (*agentloop.Loop, func(), error) {
 	bus := eventbus.New()
 	detach := observe.Attach(context.Background(), bus, func(ev eventbus.Event) {
 		logger.Info("agent event", "type", ev.Type, "session", ev.SessionID, "payload", ev.Payload)
+		// 轨迹投影(trace 八问):与 logx 同一条 sink,事件面单源。
+		e.tr.Handle(ev)
 	})
 	loop, err := agentloop.New(agentloop.Config{
 		Model:   e.model,
@@ -448,6 +462,137 @@ func (e *goagentEngine) buildLoop() (*agentloop.Loop, func(), error) {
 		return nil, nil, err
 	}
 	return loop, detach, nil
+}
+
+// 编译期断言:内置后端具备轨迹查询面。
+var _ engine.TraceProbe = (*goagentEngine)(nil)
+
+// TraceReport 会话执行轨迹(八问,见 engine.TraceReport 注释)。
+// 数据源 = 进程内存 Collector:重启即 Found=false,不落库。
+func (e *goagentEngine) TraceReport(sessionID string) (engine.TraceReport, bool) {
+	return buildTraceReport(e.tr, sessionID)
+}
+
+// buildTraceReport 把 trace.Collector 的八问投影成序列化报告
+// (单机/cluster 两个内置后端共用;cluster 的 Collector 由 Observer 喂)。
+func buildTraceReport(tr *trace.Collector, sessionID string) (engine.TraceReport, bool) {
+	st, ok := tr.Session(sessionID)
+	if !ok {
+		return engine.TraceReport{}, false
+	}
+	rep := engine.TraceReport{
+		Found:    true,
+		RunCount: len(st.Runs),
+		Failures: []engine.TraceFailure{},
+		Runs:     make([]engine.TraceRun, 0, len(st.Runs)),
+	}
+	if slow, ok := tr.SlowestToolCall(sessionID); ok {
+		tc := &engine.TraceToolCall{
+			CallID:    slow.CallID,
+			Tool:      slow.Tool,
+			StartedAt: slow.StartedAt,
+			EndedAt:   slow.EndedAt,
+			Outcome:   slow.Outcome,
+			Bytes:     slow.Bytes,
+		}
+		if !slow.StartedAt.IsZero() && !slow.EndedAt.IsZero() {
+			tc.DurationMs = slow.EndedAt.Sub(slow.StartedAt).Milliseconds()
+		}
+		rep.SlowestToolCall = tc
+	}
+	fails := tr.Failures(sessionID)
+	for i := range fails {
+		f := &fails[i]
+		rep.Failures = append(rep.Failures, engine.TraceFailure{
+			RunID:       f.RunID,
+			FailedRound: f.FailedRound,
+			Error:       f.Error,
+			StartedAt:   f.StartedAt,
+		})
+	}
+	if pend, ok := tr.PauseReason(sessionID); ok {
+		rep.PausePendingCallID = pend
+	}
+	if tf, ok := tr.TerminalFailure(sessionID); ok {
+		rep.TerminalFailure = tf
+	}
+	u := tr.Usage(sessionID)
+	rep.Usage = engine.TraceUsage{
+		PromptTokens:     u.PromptTokens,
+		CompletionTokens: u.CompletionTokens,
+		TotalTokens:      u.TotalTokens,
+	}
+	for i := range st.Runs {
+		run := &st.Runs[i]
+		rep.Runs = append(rep.Runs, engine.TraceRun{
+			RunID:         run.RunID,
+			Status:        run.Status,
+			StartedAt:     run.StartedAt,
+			EndedAt:       run.EndedAt,
+			Error:         run.Error,
+			FailedRound:   run.FailedRound,
+			PendingCallID: run.PendingCallID,
+			TurnCount:     len(run.Turns),
+			Usage: engine.TraceUsage{
+				PromptTokens:     run.Usage.PromptTokens,
+				CompletionTokens: run.Usage.CompletionTokens,
+				TotalTokens:      run.Usage.TotalTokens,
+			},
+		})
+	}
+	return rep, true
+}
+
+// 编译期断言:内置后端支持从检查点重建会话。
+var _ engine.SessionRebuilder = (*goagentEngine)(nil)
+
+// RebuildSession 从检查点投影会话展示历史(重启后同 session_id 不 404)。
+// permMode 会话权限档不持久化(重启回默认),此处恒空;cluster 后端
+// 从 PG 读,签名保留该位。
+func (e *goagentEngine) RebuildSession(sessionID string) ([]engine.Turn, string, bool) {
+	snap, err := e.checks.Load(context.Background(), sessionID)
+	if err != nil {
+		if !errors.Is(err, checkpoint.ErrNotFound) {
+			logger.Warn("会话重建:读检查点失败", "session", sessionID, "error", err)
+		}
+		return nil, "", false
+	}
+	out, ok := projectDisplayHistory(snap)
+	if !ok {
+		return nil, "", false
+	}
+	return out, "", true
+}
+
+// projectDisplayHistory 把检查点历史投影成展示轮次(单机/cluster 共用)。
+//
+// 只投影 user/assistant 文本轮次:system 不进展示面,tool 轮次没有独立
+// 展示意义(工具结果文本在 assistant 终答里)。**不**跑 verifyHistory ——
+// 完整性校验是 loop 下一轮装载时的职责(fail-closed),重建只管显示。
+func projectDisplayHistory(snap checkpoint.Snapshot) ([]engine.Turn, bool) {
+	raw := snap.Fields["history"]
+	if raw == "" {
+		return nil, false
+	}
+	var msgs []chat.Message
+	if err := json.Unmarshal([]byte(raw), &msgs); err != nil {
+		logger.Warn("会话重建:历史反序列化失败", "run", snap.RunID, "error", err)
+		return nil, false
+	}
+	out := make([]engine.Turn, 0, len(msgs))
+	for _, m := range msgs {
+		if m.Content == "" {
+			continue // 纯工具调用轮/空轮不进展示面
+		}
+		if m.Role != chat.RoleUser && m.Role != chat.RoleAssistant {
+			continue // system/tool 不进展示面
+		}
+		out = append(out, engine.Turn{Role: m.Role, Content: m.Content})
+	}
+	if len(out) == 0 {
+		return nil, false
+	}
+	return out, true
 }
 
 // approvalGate 危险工具执行前的三态审批闸(agentloop ApprovalGateFunc)。

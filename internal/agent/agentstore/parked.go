@@ -3,6 +3,7 @@ package agentstore
 import (
 	"context"
 	"database/sql"
+	"time"
 
 	"github.com/oekit/pkg/errors"
 )
@@ -19,11 +20,12 @@ type ParkedStore interface {
 	Clear(ctx context.Context, sessionID string) error
 }
 
-// ensureParkedSchema 暂存表(幂等)。
+// ensureParkedSchema 暂存表(幂等)。updated_at 为 TTL 清理锚点(见 janitor.go)。
 const ensureParkedSchema = `
 CREATE TABLE IF NOT EXISTS agent_parked (
 	session_id TEXT PRIMARY KEY,
-	message    TEXT NOT NULL
+	message    TEXT NOT NULL,
+	updated_at INTEGER NOT NULL DEFAULT 0
 )`
 
 // sqlParked SQLite 暂存实现。
@@ -40,8 +42,8 @@ func (p *sqlParked) Park(ctx context.Context, sessionID, message string) error {
 		return errors.New("agentstore: 暂存会话 ID 为空")
 	}
 	_, err := p.db.ExecContext(ctx,
-		`INSERT OR REPLACE INTO agent_parked (session_id, message) VALUES (?, ?)`,
-		sessionID, message)
+		`INSERT OR REPLACE INTO agent_parked (session_id, message, updated_at) VALUES (?, ?, ?)`,
+		sessionID, message, time.Now().Unix())
 	if err != nil {
 		return errors.Wrap(err, "暂存消息失败", "session", sessionID)
 	}

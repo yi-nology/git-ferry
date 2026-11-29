@@ -35,6 +35,8 @@ func CustomizedRegister(r *server.Hertz) {
 	// AI 助手（未启用时 handler 返回 501;鉴权与业务 API 同强度）
 	ai := r.Group("/api/v1/ai", routergitsync.AuthMiddleware())
 	ai.GET("/status", git_sync.AIStatus)
+	// 会话执行轨迹(八问):进程内存态,重启即清;session_id 走 query。
+	ai.GET("/trace", git_sync.AITrace)
 	ai.POST("/chat", git_sync.AIChat)
 	ai.GET("/config", git_sync.AIGetConfig)
 	ai.POST("/config", git_sync.AIUpdateConfig)

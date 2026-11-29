@@ -64,6 +64,36 @@ func AIStatus(ctx context.Context, c *app.RequestContext) {
 	})
 }
 
+// AITrace GET /api/v1/ai/trace?session_id= —— 会话执行轨迹(八问:
+// Run 数 / 最慢工具 / 失败清单 / 暂停原因 / 终态错误 / Token 用量)。
+//
+// 数据源 = 进程内存 Collector:重启即清零(found=false),不落库;
+// 外部 ACP 后端无此面(501 trace_unsupported)。
+func AITrace(ctx context.Context, c *app.RequestContext) {
+	sessionID := strings.TrimSpace(c.Query("session_id"))
+	if sessionID == "" {
+		response.BadRequest(c, "session_id 不能为空")
+		return
+	}
+	r := getAgentRunner()
+	if r == nil {
+		response.Error(c, consts.StatusNotImplemented, "ai_disabled")
+		return
+	}
+	probe, ok := r.Engine().(engine.TraceProbe)
+	if !ok {
+		response.Error(c, consts.StatusNotImplemented, "trace_unsupported")
+		return
+	}
+	rep, found := probe.TraceReport(sessionID)
+	if !found {
+		// 会话在本进程无执行记录(不存在 / 进程重启过):空报告而非 404 ——
+		// 前端把它当「暂无轨迹」渲染即可,不必把重启当错误。
+		rep = engine.TraceReport{Failures: []engine.TraceFailure{}, Runs: []engine.TraceRun{}}
+	}
+	response.Success(c, rep)
+}
+
 // AIChat POST /api/v1/ai/chat —— SSE 流式响应。
 // 事件:start(含 session_id)→ delta* / tool_start / tool_end / tool_confirm → done|error。
 func AIChat(ctx context.Context, c *app.RequestContext) {

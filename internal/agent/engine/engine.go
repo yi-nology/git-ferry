@@ -21,9 +21,15 @@ package engine
 import (
 	"context"
 
+	"github.com/oekit/pkg/errors"
+
 	"github.com/yi-nology/git-ferry/internal/agent/engine/delegate"
 	"github.com/yi-nology/git-ferry/internal/agent/tools"
 )
+
+// ErrBusy 同一会话正在执行(并发投递被拒)。cluster 形态的任务板 ErrTaken
+// 折算到此;Runner 翻译成 agent.ErrBusy 交给 handler 返 429。
+var ErrBusy = errors.New("ai_session_busy")
 
 // 事件类型。
 const (
@@ -169,6 +175,18 @@ type CallApprover interface {
 	// ApproveCall 落「批准」决策并续跑挂起中的会话,产出事件流。
 	// callID 必须精确匹配挂起调用(fail-closed)。
 	ApproveCall(ctx context.Context, sess Session, callID string) (<-chan Event, context.CancelFunc, error)
+}
+
+// SessionRebuilder 支持「从持久化检查点重建会话」的后端(内置 goagent 后端
+// 实现):进程重启后内存 SessionStore 已丢,但检查点还在 —— 把历史投影回来,
+// 同一 session_id 继续聊而不是 404 重开。
+//
+// 投影只含展示面轮次(user/assistant 文本);模型上下文由 loop 下一轮从
+// 检查点自行装载并 fail-closed 校验,两条路径互不越界(重建不背书完整性)。
+type SessionRebuilder interface {
+	// RebuildSession 取会话历史投影;检查点不存在/不可读返回 ok=false。
+	// permMode 为会话权限档(空 = 进程默认档)。
+	RebuildSession(sessionID string) (history []Turn, permMode string, ok bool)
 }
 
 // PermissionResponder 支持「把用户的授权决定回传给后端」的后端。

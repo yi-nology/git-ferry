@@ -586,6 +586,26 @@ func addCustomPaths(paths, schemas map[string]any) {
 			},
 		},
 	}
+	// 会话执行轨迹(八问):进程内存态,重启即清(found=false 时空报告)。
+	paths["/api/v1/ai/trace"] = map[string]any{
+		"get": map[string]any{
+			"tags":    []string{"AI"},
+			"summary": "会话执行轨迹(八问)",
+			"description": "Run 数 / 最慢工具 / 失败清单 / 暂停原因 / 终态错误 / Token 用量。" +
+				"数据源是进程内存投影:重启后 run_count=0(不落库);外部 ACP 后端无此面(501)。",
+			"parameters": []map[string]any{{
+				"name": "session_id", "in": "query", "required": true,
+				"schema":      map[string]any{"type": "string"},
+				"description": "会话 ID",
+			}},
+			"responses": map[string]any{
+				"200": map[string]any{"description": "轨迹报告(found=false 表示本进程无执行记录)"},
+				"400": map[string]any{"description": "session_id 缺失"},
+				"401": map[string]any{"description": "未认证"},
+				"501": map[string]any{"description": "AI 未启用或后端不支持轨迹查询"},
+			},
+		},
+	}
 	// 外部 agent 委派是**异步**的(确认后立刻返回任务 ID)⇒ 前端轮询取结果。
 	paths["/api/v1/ai/delegate/{task_id}"] = map[string]any{
 		"get": map[string]any{
