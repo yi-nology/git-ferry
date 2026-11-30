@@ -22,9 +22,10 @@ func TaskList(ctx context.Context, c *app.RequestContext) {
 	}
 
 	offset, limit := converter.PageToOffset(req.Page, req.PageSize)
-	// status 是**真的过滤条件**:CLI 的 `task +list --status` 一直在发它,
-	// 而契约里原本没有这个字段 ⇒ hertz 静默忽略 ⇒ 用户拿到全量却以为筛过了。
-	list, total, err := GetSyncService().ListTasksFiltered(ctx, req.RepoKey, req.Status, offset, limit)
+	// status/search 都是**真的过滤条件**:CLI 的 `task +list --status` 与前端
+	// 搜索框一直在发它们,而契约里原本没有这两个字段 ⇒ hertz 静默忽略 ⇒
+	// 用户拿到全量却以为筛过了(两个字段先后踩过同一个坑)。
+	list, total, err := GetSyncService().ListTasksFiltered(ctx, req.RepoKey, req.Status, req.Search, offset, limit)
 	if err != nil {
 		response.InternalError(c, err.Error())
 		return

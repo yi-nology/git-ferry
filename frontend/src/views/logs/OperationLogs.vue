@@ -83,7 +83,9 @@
         </template>
 
         <template v-if="column.key === 'action'">
-          <a-tag :color="actionColor(record.action)">
+          <!-- tag 必须限宽:列宽 100px 固定,长 action 名(如 ai.backend.change)
+               不截断会溢出压到「操作内容」列上造成文字叠印。 -->
+          <a-tag class="log-action-tag" :color="actionColor(record.action)">
             {{ actionLabel(record.action) }}
           </a-tag>
         </template>
@@ -145,7 +147,9 @@ const columns = [
   { title: '时间', key: 'time', width: 180 },
   { title: '用户', key: 'user', width: 120 },
   { title: '操作类型', key: 'action', width: 100, align: 'center' as const },
-  { title: '操作内容', key: 'resource', ellipsis: true },
+  // 操作内容列的截断交给 .log-resource CSS:列配置 ellipsis 对 bodyCell
+  // 自定义插槽渲染的 <span> 不生效(配了也不省略)。
+  { title: '操作内容', key: 'resource' },
   { title: 'IP', key: 'ip', width: 140 },
 ]
 
@@ -289,6 +293,22 @@ onMounted(() => {
 
 .log-resource {
   color: $text-primary;
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// 操作类型 tag 截断:列宽 100px,tag 超宽会溢出到相邻列造成叠印。
+// 不用 :deep:a-tag 是组件,scoped 会给其根元素直接挂 data-v,
+// :deep 反而编译成后代选择器匹配不上组件根。
+.log-action-tag {
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .log-ip {

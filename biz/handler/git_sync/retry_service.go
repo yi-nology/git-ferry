@@ -77,14 +77,14 @@ func BatchRetryFailed(ctx context.Context, c *app.RequestContext) {
 	retried := make([]map[string]any, 0, len(failed))
 	skipped := 0
 	for _, item := range failed {
-		if err := svc.RunTaskAsync(item.taskKey, "batch_retry", nil); err != nil {
+		if err := svc.RunTaskAsync(item.TaskKey, "batch_retry", nil); err != nil {
 			skipped++
-			logger.Warn("batch retry skip", "task", item.taskKey, "error", err)
+			logger.Warn("batch retry skip", "task", item.TaskKey, "error", err)
 			continue
 		}
 		retried = append(retried, map[string]any{
-			"run_id":   item.runID,
-			"task_key": item.taskKey,
+			"run_id":   item.RunID,
+			"task_key": item.TaskKey,
 		})
 	}
 	recordAudit(ctx, c, "batch_retry", "sync_run", ptrx.Deref(req.TaskKey, ""),
@@ -98,12 +98,15 @@ func BatchRetryFailed(ctx context.Context, c *app.RequestContext) {
 }
 
 // failedRun 失败执行摘要(重试/概览共用)。
+//
+// 字段必须导出并带 json tag:未导出字段 encoding/json 会全部丢弃,
+// 序列化成 {} ⇒ 概览表渲染空行、前端拿不到 run_id 无法重试。
 type failedRun struct {
-	runID    uint
-	taskKey  string
-	errorMsg string
-	errType  string
-	endAt    time.Time
+	RunID    uint      `json:"run_id"`
+	TaskKey  string    `json:"task_key"`
+	ErrorMsg string    `json:"error_msg"`
+	ErrType  string    `json:"err_type"`
+	EndAt    time.Time `json:"end_at"`
 }
 
 // findRunByID 按 run_id 精确查询(core 已提供单条查询)。
@@ -172,8 +175,8 @@ func appendFailedRuns(out []failedRun, taskKey string, runs []*corebridge.SyncRu
 			end = *r.EndTime
 		}
 		out = append(out, failedRun{
-			runID: r.ID, taskKey: taskKey,
-			errorMsg: r.ErrorMessage, errType: r.ErrorType, endAt: end,
+			RunID: r.ID, TaskKey: taskKey,
+			ErrorMsg: r.ErrorMessage, ErrType: r.ErrorType, EndAt: end,
 		})
 	}
 	return out

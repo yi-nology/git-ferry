@@ -1203,6 +1203,10 @@ type ListTasksReq struct {
 	PageSize int32  `thrift:"pageSize,3" json:"page_size" query:"page_size"`
 	// Status 按最近一次执行状态过滤(success|failed|running|...);空串=不过滤。
 	Status string `thrift:"status,4" json:"status" query:"status"`
+	// Search 按任务名称关键字过滤(子串匹配);空串=不过滤。
+	// 手写字段:本文件由 thriftgo 0.4.3 生成,升级工具链重生成会把
+	// 全部 tag 从 snake_case 翻成 camelCase 破坏 API 契约,故手改(见平台域先例)。
+	Search string `thrift:"search,5" json:"search" query:"search"`
 }
 
 func NewListTasksReq() *ListTasksReq {

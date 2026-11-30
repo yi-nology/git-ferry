@@ -35,6 +35,10 @@ struct ListTasksReq {
     // 之前 CLI 的 --status 传的是这个位置,但契约里没有 ⇒ 服务端静默忽略,
     // 用户以为筛过了、拿到的却是全量。
     4: string status (api.query="status")
+    // search 按任务名称关键字过滤(子串匹配)。
+    // 前端同步任务页搜索框一直在发它,契约里没有 ⇒ 同样被静默忽略,
+    // 搜索形同虚设 —— 与 status 当年是同一类契约漂移。
+    5: string search (api.query="search")
 }
 
 struct ListTasksResp {

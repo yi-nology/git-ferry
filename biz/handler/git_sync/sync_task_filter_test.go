@@ -198,3 +198,83 @@ func setProbeLastStatus(svc *corebridge.Service, task *corebridge.SyncTask, stat
 func itoa(v uint) string {
 	return strconv.FormatUint(uint64(v), 10)
 }
+
+// TestFailedRun_JSONFieldsExported failedRun 必须能序列化出全部字段。
+//
+// 回归背景:字段曾全部小写(未导出),encoding/json 丢弃它们 ⇒
+// 概览接口返回 [{},{},{},{},{}],前端渲染空行且 run_id=undefined
+// 导致重试按钮必然失败。
+func TestFailedRun_JSONFieldsExported(t *testing.T) {
+	end := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
+	in := failedRun{
+		RunID:    42,
+		TaskKey:  "task-demo",
+		ErrorMsg: "push rejected",
+		ErrType:  "git_error",
+		EndAt:    end,
+	}
+
+	raw, err := json.Marshal(in)
+	require.NoError(t, err)
+
+	var m map[string]any
+	require.NoError(t, json.Unmarshal(raw, &m))
+
+	assert.Equal(t, float64(42), m["run_id"])
+	assert.Equal(t, "task-demo", m["task_key"])
+	assert.Equal(t, "push rejected", m["error_msg"])
+	assert.Equal(t, "git_error", m["err_type"])
+	assert.NotEmpty(t, m["end_at"])
+}
+
+// TestTaskList_SearchFilterHonored `?search=` 必须是**真的过滤条件**。
+//
+// 回归背景(契约漂移,与 status 同款):前端同步任务页搜索框一直在发
+// search,但服务端 ListTasksReq 没有这个字段 ⇒ hertz 静默忽略未知 query
+// 参数 ⇒ 用户输入关键字列表纹丝不动,搜索形同虚设。
+//
+// 这条用例是**反向验证**:把 handler 改回不过滤 search,本用例会变红。
+func TestTaskList_SearchFilterHonored(t *testing.T) {
+	svc := GetSyncService()
+	ctx := context.Background()
+
+	hit, err := svc.CreateTask(ctx, &corebridge.CreateTaskRequest{
+		Name: "probe-search-hit-" + itoa(uint(time.Now().UnixNano()%1e9)),
+		SourceRepoKey: "probe/src", TargetRepoKey: "probe/dst",
+	})
+	require.NoError(t, err)
+	miss, err := svc.CreateTask(ctx, &corebridge.CreateTaskRequest{
+		Name: "probe-search-miss-" + itoa(uint(time.Now().UnixNano()%1e9)),
+		SourceRepoKey: "probe/src", TargetRepoKey: "probe/dst",
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = svc.DeleteTask(ctx, hit.Key)
+		_ = svc.DeleteTask(ctx, miss.Key)
+	})
+
+	// 用命中任务名的独有片段做关键字:另一个任务名里必然不含它。
+	marker := hit.Name[len(hit.Name)-9:] // 纳秒尾数段,互不重叠
+
+	h := syncTaskEngine()
+	w := ut.PerformRequest(h.Engine, http.MethodGet, "/api/v1/sync/tasks?search="+marker, nil)
+	require.Equal(t, http.StatusOK, w.Code)
+
+	var resp struct {
+		Code int `json:"code"`
+		Data struct {
+			Tasks []struct {
+				Key  string `json:"key"`
+				Name string `json:"name"`
+			} `json:"tasks"`
+			Total int64 `json:"total"`
+		} `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
+	require.Contains(t, []int{0, 200}, resp.Code, "响应体:%s", w.Body.String())
+
+	assert.Equal(t, int64(1), resp.Data.Total, "search 过滤后的 total 必须是命中数,不是全量")
+	require.Len(t, resp.Data.Tasks, 1)
+	assert.Equal(t, hit.Key, resp.Data.Tasks[0].Key, "只能返回名字含关键字的任务")
+	assert.NotEqual(t, miss.Key, resp.Data.Tasks[0].Key)
+}

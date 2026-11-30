@@ -36,9 +36,19 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'error'">
-            <a-typography-text type="danger" ellipsis>
-              {{ record.error_msg || record.err_type || '—' }}
-            </a-typography-text>
+            <!-- 文本必须走顶层 content prop(不是 ellipsis 的子字段):
+                 content === undefined 且设了 ellipsis 就会触发
+                 ant-design-vue "use content instead of children" 警告,
+                 且省略号不生效(与操作日志列溢出同款问题)。 -->
+            <a-typography-text
+              type="danger"
+              :content="record.error_msg || record.err_type || '—'"
+              :ellipsis="{ tooltip: record.error_msg || record.err_type || '—' }"
+            />
+          </template>
+          <template v-else-if="column.key === 'end_at'">
+            <!-- 后端回的是带微秒的 ISO 串,直接渲染会折成 3 行,统一格式化。 -->
+            <span>{{ formatDate(record.end_at) }}</span>
           </template>
           <template v-else-if="column.key === 'action'">
             <a-button size="small" type="primary" @click="retryOne(record.run_id)">重试</a-button>
@@ -53,6 +63,7 @@
 import { onMounted, ref } from 'vue'
 import { opsApi, type OverviewData } from '@/api/ops'
 import { notifyError, notifySuccess } from '@/utils/notify'
+import { formatDate } from '@/utils'
 
 defineOptions({ name: 'OverviewPanel' })
 
@@ -64,7 +75,7 @@ const failColumns = [
   { title: 'Run ID', dataIndex: 'run_id', width: 90 },
   { title: '任务', dataIndex: 'task_key', ellipsis: true },
   { title: '错误', key: 'error' },
-  { title: '时间', dataIndex: 'end_at', width: 170 },
+  { title: '时间', key: 'end_at', dataIndex: 'end_at', width: 170 },
   { title: '操作', key: 'action', width: 90 },
 ]
 

@@ -229,6 +229,12 @@ const selectedTarget = computed(() =>
   channel.value?.targets?.find((t) => t.id === selectedTargetId.value),
 )
 
+// ---- 执行记录 ----
+const { data: runsData, isLoading: runsLoading } = useMirrorRunsQuery(channelId)
+const runs = computed(() => runsData.value?.list || [])
+const runsMap = computed<Record<number, MirrorRun>>(() =>
+  Object.fromEntries(runs.value.map((r) => [r.id, r])),
+)
 // ---- 版本矩阵 ----
 const anyRunning = computed(() =>
   Object.values(runsMap.value).some((r) => r && ['pending', 'running'].includes(r.status)),
@@ -370,12 +376,6 @@ async function copyGoGet(tag: string) {
   message.success('已复制')
 }
 
-// ---- 执行记录 ----
-const { data: runsData, isLoading: runsLoading } = useMirrorRunsQuery(channelId)
-const runs = computed(() => runsData.value?.list || [])
-const runsMap = computed<Record<number, MirrorRun>>(() =>
-  Object.fromEntries(runs.value.map((r) => [r.id, r])),
-)
 const showRunDrawer = ref(false)
 const openRunId = ref(0)
 function openRun(r: MirrorRun) {
