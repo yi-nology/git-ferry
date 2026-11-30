@@ -2,6 +2,38 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.14.1] - 2026-11-30
+
+### Fixed
+
+- **同步任务搜索形同虚设**：`ListTasksReq` 契约缺 `search` 字段，hertz
+  静默忽略未知 query 参数——搜索框输入回车后列表纹丝不动。IDL 补字段 +
+  service 透传（model 手改：`hz update` 的 thriftgo 0.4.5 会把全部
+  JSON tag 从 snake_case 翻成 camelCase 破坏 API 契约）；依赖 core
+  v0.65.0 的 `FindFiltered` search 维度（LIKE 子串 + 通配符转义）。
+  与 `status` 当年是同一类契约漂移。
+- **运维中心「最近失败执行」5 行全空且重试必然失败**：`failedRun`
+  字段全部未导出，`encoding/json` 丢弃后序列化成 `[{},{},{},{},{}]`——
+  前端渲染空行、`retryOne(run_id=undefined)` 必败、row-key 冲突。
+  字段导出 + json tag，批量重试引用处同步改名。
+- **操作日志两列文字叠印**：操作类型列 `width:100` 但 `<a-tag>` 不截断，
+  溢出压到「操作内容」列（`ai.backend.chan` 与 `backend=internal...` 叠印）；
+  内容列 `ellipsis:true` 对 bodyCell 自定义渲染不生效。tag 限宽 92px
+  截断 + `.log-resource` 单行省略（直接选择器，`:deep` 会编译成后代
+  选择器匹配不上组件根）。
+- **运维中心 Typography 警告**：ellipsis 必须走**顶层** `content` prop
+  （`ellipsis.content` 子字段不算；`rows` 亦不被 Text 支持），改为
+  `:content` + `:ellipsis="{ tooltip }"`，console 归零。
+- **镜像通道详情 TDZ**：`runsMap` 定义在 `anyRunning` 之后，而
+  `useMirrorVersionsQuery` 构造时同步求值 `refetchInterval → anyRunning
+  → runsMap` ⇒ `ReferenceError`。执行记录块上移到版本矩阵之前。
+- **失败执行时间列折行**：原始 ISO 串（带微秒+时区）折成 3 行，
+  改 `formatDate` 单行显示。
+
+### Changed
+
+- **core v0.64.0 → v0.65.0**：`FindFiltered` 新增 `search` 维度。
+
 ## [v3.14.0] - 2026-11-19
 
 ### Changed
