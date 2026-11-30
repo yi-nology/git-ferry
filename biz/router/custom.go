@@ -112,6 +112,18 @@ func CustomizedRegister(r *server.Hertz) {
 	// P0 灾备闭环:DR 演练 / 完整性证明 / RPO-RTO
 	ops.POST("/dr-drill", git_sync.WriteGuard(), git_sync.RunDRDrill)
 	ops.GET("/dr-drill/history", git_sync.DrillHistory)
+	// DR Dashboard 与演练计划(core #58 契约,壳层 #55)。
+	ops.GET("/dr-dashboard", git_sync.DRDashboard)
+	ops.GET("/dr-schedules", git_sync.ListDrillSchedules)
+	ops.POST("/dr-schedules", git_sync.WriteGuard(), git_sync.UpsertDrillSchedule)
+	ops.POST("/dr-schedules/delete", git_sync.WriteGuard(), git_sync.DeleteDrillSchedule)
+	// 分发组(壳层 #54;core 数据层 v0.67.0)。
+	dist := ops.Group("/distribution")
+	dist.GET("", git_sync.ListDistributionGroups)
+	dist.POST("", git_sync.WriteGuard(), git_sync.CreateDistributionGroup)
+	dist.GET("/status", git_sync.GetDistributionGroupStatus)
+	dist.POST("/delete", git_sync.WriteGuard(), git_sync.DeleteDistributionGroup)
+	dist.POST("/target", git_sync.WriteGuard(), git_sync.AddDistributionTarget)
 	ops.GET("/dr-drill/export", git_sync.ExportDrillHistory)
 	ops.GET("/dr-drill/chain/verify", git_sync.VerifyDrillChain)
 	ops.POST("/backup-manifest", git_sync.WriteGuard(), git_sync.BuildBackupManifest)

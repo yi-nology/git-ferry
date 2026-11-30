@@ -87,6 +87,39 @@ type DriftEvent struct {
 	At          time.Time
 }
 
+// DrillFailureEvent DR 演练失败告警(core outbox dr.drill_failed,#58/#55)。
+type DrillFailureEvent struct {
+	TaskKey    string
+	BundleName string
+	Errors     []string
+	At         time.Time
+}
+
+// NotifyDrillFailure 异步派发演练失败告警。
+// 与 NotifyDrift 同纪律:低频运维告警**恒发**(不走 Events 生命周期过滤)。
+func (n *Notifier) NotifyDrillFailure(ev *DrillFailureEvent) {
+	if n == nil || ev == nil || !n.cfg.Enabled() {
+		return
+	}
+	status := "drill_failed"
+	if ev.TaskKey == "" {
+		status = "drill_failed:global"
+	}
+	runEv := &RunEvent{
+		TaskKey: ev.TaskKey,
+		Status:  status,
+		Trigger: "dr-drill",
+		Error:   fmt.Sprintf("DR 演练失败 [%s]: %s", ev.BundleName, strings.Join(ev.Errors, "; ")),
+		EndAt:   ev.At,
+	}
+	if runEv.EndAt.IsZero() {
+		runEv.EndAt = time.Now()
+	}
+	async.GoSafe(func() {
+		n.pushDriftAll(context.Background(), runEv)
+	})
+}
+
 // NotifyDrift 异步派发对账漂移告警。
 //
 // 与 NotifyRun 的差异:**恒发**(不按 cfg.Events 过滤)——漂移是低频

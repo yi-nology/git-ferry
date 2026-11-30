@@ -51,6 +51,8 @@ type SyncService interface {
 	SubscribeRuns(fn func(corebridge.RunEvent)) func()
 	// SubscribeReconcileDrift 订阅对账漂移事件(P3 告警闭环),返回取消函数。
 	SubscribeReconcileDrift(fn func(corebridge.ReconcileDrift)) func()
+	// SubscribeDrillFailures 订阅 DR 演练失败事件(core #58,告警闭环 #55)。
+	SubscribeDrillFailures(fn func(corebridge.DrillFailure)) func()
 	// AutoRetry 失败自动补偿的策略计数器。
 	AutoRetry() *corebridge.RetryTracker
 }
@@ -126,10 +128,15 @@ func (w *Watcher) Start(ctx context.Context) {
 		cancelDrift := w.svc.SubscribeReconcileDrift(func(d corebridge.ReconcileDrift) {
 			w.onDriftEvent(&d)
 		})
+		// DR 演练失败告警(#55 闭环):core outbox dr.drill_failed → 通知渠道。
+		cancelDrill := w.svc.SubscribeDrillFailures(func(f corebridge.DrillFailure) {
+			w.onDrillFailure(&f)
+		})
 		async.GoSafe(func() {
 			<-ctx.Done()
 			cancel()
 			cancelDrift()
+			cancelDrill()
 		})
 		logger.Info("run watcher started",
 			"mode", ModeEvent, "max_auto_retries", w.cfg.Retry.MaxAutoRetries)
@@ -158,6 +165,16 @@ func (w *Watcher) onRunEvent(ctx context.Context, ev *corebridge.RunEvent) {
 		return
 	}
 	w.emit(ctx, run)
+}
+
+// onDrillFailure DR 演练失败 → 通知渠道(恒发,octopus 链路 #55)。
+func (w *Watcher) onDrillFailure(f *corebridge.DrillFailure) {
+	w.notifier.NotifyDrillFailure(&notify.DrillFailureEvent{
+		TaskKey:    f.TaskKey,
+		BundleName: f.BundleName,
+		Errors:     f.Errors,
+		At:         f.At,
+	})
 }
 
 // onDriftEvent 对账漂移 → 通知渠道(恒发,见 NotifyDrift)。

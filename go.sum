@@ -280,8 +280,6 @@ github.com/next-bin/go-gitee v0.0.0-20260521141902-36ce436eee18/go.mod h1:Gvqtel
 github.com/nikolalohinski/gonja v1.5.3 h1:GsA+EEaZDZPGJ8JtpeGN78jidhOlxeJROpqMT9fTj9c=
 github.com/nikolalohinski/gonja v1.5.3/go.mod h1:RmjwxNiXAEqcq1HeK5SSMmqFJvKOfTfXhkJv6YBtPa4=
 github.com/nyaruka/phonenumbers v1.0.55/go.mod h1:sDaTZ/KPX5f8qyV9qN+hIm+4ZBARJrupC6LuhshJq1U=
-github.com/oagentkit/agent v0.16.0 h1:M50oDn51wYPPAk3Jqal6/9FKGhQo93quKYJg5Y+NGUM=
-github.com/oagentkit/agent v0.16.0/go.mod h1:ODb9BBThR0N2G8yZCwFAeLpa9ynlXjHSJeKl7b04Dno=
 github.com/oagentkit/agent v0.17.0 h1:OKJ/kFk9xvwvr1UFbe1Vn9rulJhfDuYl4sxgtxAOQ+o=
 github.com/oagentkit/agent v0.17.0/go.mod h1:EHtL71kcD7pRD7Y6Ic5NP5kQx4F1884i7aiSXgZzZI4=
 github.com/oagentkit/guardx v0.30.0 h1:qRP488xwQ9IBruUgHVr8ogqG4zp7iAQlMwMe87vbp+c=
@@ -419,12 +417,8 @@ github.com/xanzy/ssh-agent v0.3.3 h1:+/15pJfg/RsTxqYcX6fHqOXZwwMP+2VyYWJeWM2qQFM
 github.com/xanzy/ssh-agent v0.3.3/go.mod h1:6dzNDKs0J9rVPHPhaGCukekBHKqfl+L3KghI1Bc68Uw=
 github.com/yargevad/filepathx v1.0.0 h1:SYcT+N3tYGi+NvazubCNlvgIPbzAk7i7y2dwg3I5FYc=
 github.com/yargevad/filepathx v1.0.0/go.mod h1:BprfX/gpYNJHJfc35GjRRpVcwWXS89gGulUIU5tK3tA=
-github.com/yi-nology/git-ferry-core v0.64.0 h1:O1s6T9qytL25t1c8r8ABKjgtJAFjHeYhF/7r0nN6sVM=
-github.com/yi-nology/git-ferry-core v0.64.0/go.mod h1:7a76Tkk3cCWt0gCr5DBzcHLuB0HHSOW/w9ACSBwMrkA=
-github.com/yi-nology/git-ferry-core v0.65.0 h1:lDFw7/8rMXGTgPaX1pjsrWdXscT1fj61xn4UiLV+Kt8=
-github.com/yi-nology/git-ferry-core v0.65.0/go.mod h1:7a76Tkk3cCWt0gCr5DBzcHLuB0HHSOW/w9ACSBwMrkA=
-github.com/yi-nology/git-ferry-core v0.66.0 h1:ohTZUGxu4pX875DWiKdf5KDcE+uItE4Sv/tcr/+p6Js=
-github.com/yi-nology/git-ferry-core v0.66.0/go.mod h1:7a76Tkk3cCWt0gCr5DBzcHLuB0HHSOW/w9ACSBwMrkA=
+github.com/yi-nology/git-ferry-core v0.67.0 h1:qegKqSVCRExWjFMIYfKDqxFT+Gt60OtWJMkvsnwVhN4=
+github.com/yi-nology/git-ferry-core v0.67.0/go.mod h1:BQC6AFxqpbsIn9dm6yNz0wV560TgYk0CgOxatAxg9Vg=
 github.com/yi-nology/go-git-platform v1.2.0 h1:TBE02sN4TVP0LJUkJbb9c4T+pczcTiaPg4qK/Goa+k0=
 github.com/yi-nology/go-git-platform v1.2.0/go.mod h1:P+FZu3OThDhEO2D/ZOfYxEs+SIMpt7oSo61MLPiCtSo=
 github.com/yi-nology/go-gitcode v0.18.0 h1:86tWK79L+lGOoyf1AoKhYouqXeb26SPvcKI3T1gfPBs=
@@ -433,8 +427,6 @@ github.com/yi-nology/go-gongfeng v0.6.0 h1:REX6mLPjGCyvX+HCiKWzc80QXNPeTWSgtgq9+
 github.com/yi-nology/go-gongfeng v0.6.0/go.mod h1:5ReODRWkA/Dj1qMG/XklL1tXnxq4jPopLP/VzL/dRdw=
 github.com/yi-nology/goagent-kernel v0.80.0 h1:6AxWuZvUeunlYqOvzg4+SQaA/iAGO2po74yE8gYEh+A=
 github.com/yi-nology/goagent-kernel v0.80.0/go.mod h1:B8yCjerGneYWnrnGLe1xJ5eWMT/vKPUTtUNZKcd8XRA=
-github.com/yi-nology/goagent-runtime v0.9.0 h1:61HlglhwHKK/JqGBDnkUf6B+3u54Qo/s17NRnl5sDI4=
-github.com/yi-nology/goagent-runtime v0.9.0/go.mod h1:C67Yr1F0Sj4fLHaNIpBNOCK1dia2vAEzOV359QLcdx4=
 github.com/yi-nology/goagent-runtime v0.10.0 h1:AUvnnVE8+WOObpam3yuedUvBSq/gylWxKEBBcEip2jI=
 github.com/yi-nology/goagent-runtime v0.10.0/go.mod h1:pnGA0dxj8IFY6zCs8cICLUlLDun7+CCY5awfLytPbik=
 github.com/yuin/gopher-lua v1.1.1 h1:kYKnWBjvbNP4XLT3+bPEwAXJx262OhaHDWDVOPjL46M=

@@ -2,6 +2,36 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.15.0] - 2026-12-01
+
+外部评审收编第一批壳层侧落地:DR Dashboard(#55)+ 分发拓扑(#54)+ 告警闭环,
+core 依赖 v0.66.0 → v0.67.0(migration v16-v19,首次启动自动收敛)。
+
+### Added
+
+- **DR Dashboard(#55)**:
+  - `GET /api/v1/ops/dr-dashboard`:恢复就绪度一次取回(消费 core `DRDashboard`
+    契约)——最近成功备份 / RPO 实测 / 实测 RTO(只取成功演练耗时,无成功
+    演练显式「未演练」,不做推断)/ 备份完整性(哈希链)/ 恢复验证 / 保护覆盖率。
+  - 灾备演练页新增「恢复就绪度」区:六指标卡片 + 可操作项前置(未开启冷备的
+    任务清单、最近演练失败、演练计划异常三类不折叠进报告)+ 演练计划表
+    (范围/cron/最近结果/下次演练,可删)。
+  - 演练计划管理 API:`GET/POST /ops/dr-schedules`、`POST /ops/dr-schedules/delete`
+    (全局计划由 `sync.drill_cron` 配置驱动,任务级经 API)。
+- **分发拓扑(#54)**:
+  - 分发组 API:`GET/POST /api/v1/ops/distribution`、`GET /distribution/status`、
+    `POST /distribution/delete`、`POST /distribution/target`。
+  - 运维中心新增「分发拓扑」页:组列表(源→成员拓扑 + 健康度)、状态抽屉
+    (成员任务逐行:目标仓/平台/最近状态/对账/最近运行,降级-停用-未跑前置)、
+    创建组一次展开成员任务、增量追加目标、删除组(成员任务解绑保留)。
+- **演练失败告警闭环**:core outbox `dr.drill_failed` → runwatch 订阅 →
+  通知渠道(恒发,与对账漂移同构);RPO 违约告警沿用既有 ops_todo/rpo 链路。
+
+### Changed
+
+- `go.mod`:git-ferry-core v0.67.0。
+- OpenAPI 契约重生成(132 → 139 paths)。
+
 ## [v3.14.1] - 2026-11-30
 
 ### Fixed
