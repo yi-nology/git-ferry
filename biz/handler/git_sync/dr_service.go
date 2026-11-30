@@ -197,3 +197,69 @@ func RPOReport(ctx context.Context, c *app.RequestContext) {
 	}
 	response.Success(c, rep)
 }
+
+// DRDashboard GET /api/v1/ops/dr-dashboard?max_seconds=
+// 恢复就绪度一次取回(core #58 DRDashboard 契约;壳层 #55 只做聚合渲染)。
+func DRDashboard(ctx context.Context, c *app.RequestContext) {
+	maxSec := convert.Str2Int64(c.Query("max_seconds"), 0)
+	svc, ok := requireSyncService(c)
+	if !ok {
+		return
+	}
+	m, err := svc.DRDashboard(ctx, maxSec)
+	if err != nil {
+		response.InternalError(c, err.Error())
+		return
+	}
+	response.Success(c, m)
+}
+
+// ListDrillSchedules GET /api/v1/ops/dr-schedules
+func ListDrillSchedules(ctx context.Context, c *app.RequestContext) {
+	svc, ok := requireSyncService(c)
+	if !ok {
+		return
+	}
+	scheds, err := svc.ListDrillSchedules(ctx)
+	if err != nil {
+		response.InternalError(c, err.Error())
+		return
+	}
+	response.Success(c, scheds)
+}
+
+// UpsertDrillSchedule POST /api/v1/ops/dr-schedules
+func UpsertDrillSchedule(ctx context.Context, c *app.RequestContext) {
+	var req ops.DrillScheduleReq
+	if err := c.BindAndValidate(&req); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	svc, ok := requireSyncService(c)
+	if !ok {
+		return
+	}
+	if err := svc.UpsertDrillSchedule(ctx, ptrx.Deref(req.TaskKey, ""), ptrx.Deref(req.Cron, "")); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, map[string]string{"status": "ok"})
+}
+
+// DeleteDrillSchedule POST /api/v1/ops/dr-schedules/delete
+func DeleteDrillSchedule(ctx context.Context, c *app.RequestContext) {
+	var req ops.DrillScheduleReq
+	if err := c.BindAndValidate(&req); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	svc, ok := requireSyncService(c)
+	if !ok {
+		return
+	}
+	if err := svc.DeleteDrillSchedule(ctx, ptrx.Deref(req.TaskKey, "")); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, map[string]string{"status": "ok"})
+}

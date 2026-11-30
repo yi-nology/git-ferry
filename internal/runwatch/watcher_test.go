@@ -42,6 +42,8 @@ func (f *fakeSvc) RunTaskAsync(taskKey, trigger string, _ *uint) error {
 func (f *fakeSvc) SubscribeRuns(func(corebridge.RunEvent)) func()                 { return func() {} }
 func (f *fakeSvc) SubscribeReconcileDrift(func(corebridge.ReconcileDrift)) func() { return func() {} }
 
+func (f *fakeSvc) SubscribeDrillFailures(func(corebridge.DrillFailure)) func() { return func() {} }
+
 func (f *fakeSvc) AutoRetry() *corebridge.RetryTracker {
 	if f.retry == nil {
 		f.retry = corebridge.NewRetryTracker(0)

@@ -28,7 +28,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yi-nology/git-ferry-core v0.66.0
+	github.com/yi-nology/git-ferry-core v0.67.0
 	github.com/yi-nology/go-git-platform v1.2.0
 	github.com/yi-nology/goagent-kernel v0.80.0
 	github.com/yi-nology/goagent-runtime v0.10.0
@@ -45,7 +45,6 @@ require (
 	github.com/42wim/httpsig v1.3.0 // indirect
 	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/ProtonMail/go-crypto v1.5.2 // indirect
-	github.com/alicebob/miniredis/v2 v2.41.0 // indirect
 	github.com/bahlo/generic-list-go v0.2.0 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/buger/jsonparser v1.6.1 // indirect

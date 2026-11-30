@@ -2247,6 +2247,9 @@
           "repo_key": {
             "type": "string"
           },
+          "search": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           }
@@ -6198,6 +6201,109 @@
         ]
       }
     },
+    "/api/v1/ops/distribution": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "分发组列表",
+        "tags": [
+          "Ops"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "创建分发组(一次操作展开成员任务)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/distribution/delete": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "删除分发组(成员任务解绑保留)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/distribution/status": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "分发组聚合状态(一次返回全组)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/distribution/target": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "分发组追加目标(增量扩拓扑)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/dr-dashboard": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "恢复就绪度一次取回(core DRDashboard 契约)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
     "/api/v1/ops/dr-drill": {
       "post": {
         "requestBody": {
@@ -6254,6 +6360,61 @@
           }
         },
         "summary": "灾备演练历史",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/dr-schedules": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "演练计划列表",
+        "tags": [
+          "Ops"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "创建/更新演练计划",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/dr-schedules/delete": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "删除演练计划",
         "tags": [
           "Ops"
         ]
@@ -7826,6 +7987,14 @@
           {
             "in": "query",
             "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
             "required": false,
             "schema": {
               "type": "string"

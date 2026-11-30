@@ -114,6 +114,18 @@ type (
 	BackupManifest       = coreservice.BackupManifest
 	ManifestVerifyResult = coreservice.ManifestVerifyResult
 	DrillReport          = coreservice.DrillReport
+	// DR 演练周期化与恢复就绪度(core #58,壳层 DR Dashboard #55 契约)。
+	DRDashboardMetrics  = coreservice.DRDashboardMetrics
+	ProtectionCoverage  = coreservice.ProtectionCoverage
+	RestoreVerification = coreservice.RestoreVerification
+	DrillSchedule       = model.DrillSchedule
+	DrillFailure        = coreservice.DrillFailure
+	// 分发组(core #54 数据层,壳层 #54 契约)。
+	DistributionGroup              = model.DistributionGroup
+	DistributionGroupStatus        = model.DistributionGroupStatus
+	DistributionMemberStatus       = model.DistributionMemberStatus
+	DistributionTargetSpec         = model.DistributionTargetSpec
+	CreateDistributionGroupRequest = coreservice.CreateDistributionGroupRequest
 )
 
 func DefaultPagination(offset, limit int) repository.Pagination {

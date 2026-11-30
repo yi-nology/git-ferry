@@ -11,6 +11,77 @@
       <a-button @click="exportReport('csv')">导出 CSV</a-button>
     </a-space>
 
+    <!-- 恢复就绪度(#55:六指标一次取回,core DRDashboard 契约) -->
+    <a-divider style="margin: 12px 0">恢复就绪度</a-divider>
+    <a-row :gutter="12">
+      <a-col :span="4">
+        <a-card size="small">
+          <a-statistic title="最近成功备份" :value="dash?.last_successful_backup?.slice(0, 16)?.replace('T', ' ') || '—'"
+            :value-style="{ fontSize: '15px' }" />
+        </a-card>
+      </a-col>
+      <a-col :span="4">
+        <a-card size="small">
+          <a-statistic title="RPO(最差)" :value="dash?.rpo?.overall_rpo_human || '—'"
+            :value-style="{ fontSize: '15px', color: (dash?.rpo?.violations ?? 0) > 0 ? '#cf1322' : '#3f8600' }" />
+        </a-card>
+      </a-col>
+      <a-col :span="4">
+        <a-card size="small">
+          <a-statistic title="实测 RTO" :value="dash?.restore_verification?.measured_rto_human || '未演练'"
+            :value-style="{ fontSize: '15px' }" />
+          <div v-if="!dash?.restore_verification?.measured_rto_human" class="muted">无成功演练,不做推断</div>
+        </a-card>
+      </a-col>
+      <a-col :span="4">
+        <a-card size="small">
+          <a-statistic title="备份完整性" :value="dash?.restore_verification?.chain_valid ? '链完整' : '待校验'"
+            :value-style="{ fontSize: '15px', color: dash?.restore_verification?.chain_valid ? '#3f8600' : '#d46b08' }" />
+        </a-card>
+      </a-col>
+      <a-col :span="4">
+        <a-card size="small">
+          <a-statistic title="恢复验证" :value="rvText"
+            :value-style="{ fontSize: '15px', color: dash?.restore_verification?.last_success ? '#3f8600' : '#cf1322' }" />
+        </a-card>
+      </a-col>
+      <a-col :span="4">
+        <a-card size="small">
+          <a-statistic title="保护覆盖率" :value="(dash?.protection_coverage?.percent ?? 0).toFixed(0) + '%'"
+            :value-style="{ fontSize: '15px', color: pcColor }" />
+          <div class="muted">{{ dash?.protection_coverage?.enabled_tasks ?? 0 }}/{{ dash?.protection_coverage?.total_tasks ?? 0 }} 启用冷备</div>
+        </a-card>
+      </a-col>
+    </a-row>
+
+    <!-- 可操作项前置(#55:三类状态不折叠进报告) -->
+    <a-alert v-if="unprotectedTasks.length" type="warning" show-icon style="margin-top: 12px"
+      :message="`未开启冷备的任务(${unprotectedTasks.length}):${unprotectedTasks.join('、')} —— 可在任务列表开启 git_bundle`" />
+    <a-alert v-if="dash && !dash.restore_verification.last_success && dash.restore_verification.has_drill"
+      type="error" show-icon style="margin-top: 8px"
+      message="最近一次演练失败 —— 恢复验证未通过,请检查演练报告与告警链路" />
+    <a-alert v-if="drillFailSchedule" type="warning" show-icon style="margin-top: 8px"
+      :message="`演练计划异常:${drillFailSchedule}`" />
+
+    <!-- 演练计划 -->
+    <a-table v-if="dash?.schedules?.length" :data-source="dash.schedules" :columns="scheduleColumns"
+      row-key="task_key" size="middle" style="margin-top: 12px" :pagination="false">
+      <template #bodyCell="{ column, record }">
+        <template v-if="column.key === 'status'">
+          <a-tag :color="record.last_status === 'success' ? 'green' : record.last_status === 'failed' ? 'red' : 'default'">
+            {{ record.last_status || '待首轮' }}
+          </a-tag>
+        </template>
+        <template v-else-if="column.key === 'scope'">{{ record.task_key || '全局(全部 bundle)' }}</template>
+        <template v-else-if="column.key === 'next'">
+          {{ record.next_fire_at?.replace('T', ' ').slice(0, 19) || '—' }}
+        </template>
+        <template v-else-if="column.key === 'op'">
+          <a-button size="small" danger @click="removeSchedule(record.task_key)">删除</a-button>
+        </template>
+      </template>
+    </a-table>
+
     <a-row :gutter="16" style="margin-top: 16px">
       <a-col :span="8">
         <a-card size="small" title="RPO / RTO">
@@ -113,18 +184,72 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import {
   opsApi,
   type BackupManifest,
   type DrillHistoryEntry,
   type DriftReport,
+  type DRDashboard,
   type ManifestVerifyResult,
   type RPOReport,
 } from '@/api/ops'
 import { notifyError, notifySuccess } from '@/utils/notify'
 
 defineOptions({ name: 'DRPanel' })
+
+// ===== 恢复就绪度(#55) =====
+const dash = ref<DRDashboard | null>(null)
+const scheduleLoading = ref(false)
+
+const rvText = computed(() => {
+  const rv = dash.value?.restore_verification
+  if (!rv?.has_drill) return '未演练'
+  return rv.last_success ? `通过(${rv.measured_rto_human || '—'})` : '失败'
+})
+const pcColor = computed(() => {
+  const p = dash.value?.protection_coverage?.percent ?? 0
+  return p >= 80 ? '#3f8600' : p >= 50 ? '#d46b08' : '#cf1322'
+})
+const unprotectedTasks = computed(() => {
+  // 保护覆盖缺口:总任务里未启用冷备的(从 RPO 明细对不出启用集时以覆盖数提示)
+  const total = dash.value?.protection_coverage?.total_tasks ?? 0
+  const enabled = dash.value?.protection_coverage?.enabled_tasks ?? 0
+  return total - enabled > 0 ? [`${total - enabled} 个任务未启用 git_bundle`] : []
+})
+const drillFailSchedule = computed(() => {
+  const bad = dash.value?.schedules?.filter((x) => x.last_status === 'failed') || []
+  return bad.length ? `${bad.length} 个计划最近演练失败(见下表 last_error)` : ''
+})
+
+const scheduleColumns = [
+  { title: '范围', key: 'scope' },
+  { title: 'cron', dataIndex: 'cron' },
+  { title: '最近结果', key: 'status' },
+  { title: '下次演练', key: 'next' },
+  { title: '', key: 'op', width: 80 },
+]
+
+async function loadDashboard() {
+  try {
+    dash.value = await opsApi.drDashboard()
+  } catch (e) {
+    notifyError(e, '加载恢复就绪度失败')
+  }
+}
+
+async function removeSchedule(taskKey: string) {
+  scheduleLoading.value = true
+  try {
+    await opsApi.deleteDrillSchedule(taskKey)
+    notifySuccess('演练计划已删除')
+    await loadDashboard()
+  } catch (e) {
+    notifyError(e, '删除演练计划失败')
+  } finally {
+    scheduleLoading.value = false
+  }
+}
 
 const drilling = ref(false)
 const driftLoading = ref(false)
@@ -255,6 +380,7 @@ async function exportReport(format: 'json' | 'csv') {
 }
 
 onMounted(() => {
+  loadDashboard()
   loadRpo()
   loadHistory()
 })
@@ -263,5 +389,9 @@ onMounted(() => {
 <style scoped>
 .toolbar {
   margin-bottom: 8px;
+}
+.muted {
+  font-size: 12px;
+  color: rgba(0, 0, 0, 0.45);
 }
 </style>

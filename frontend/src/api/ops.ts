@@ -149,6 +149,94 @@ export interface BundleInfo {
   ref_specs?: string[]
 }
 
+// ===== DR Dashboard / 分发组类型(#55 / #54) =====
+export interface ProtectionCoverage {
+  enabled_tasks: number
+  total_tasks: number
+  percent: number
+}
+export interface RestoreVerification {
+  has_drill: boolean
+  last_drill_at?: string
+  last_success: boolean
+  last_duration_ms: number
+  measured_rto_human?: string
+  chain_valid: boolean
+  chain_detail?: string
+  drill_count: number
+}
+export interface DrillScheduleInfo {
+  id: number
+  task_key: string
+  cron: string
+  enabled: boolean
+  next_fire_at?: string
+  last_run_at?: string
+  last_status: string
+  last_error?: string
+}
+export interface RPOReportInfo {
+  generated: string
+  overall_rpo_human?: string
+  worst_task?: string
+  violations: number
+  metrics: { task_key: string; last_backup_at?: string; rpo_human: string; rpo_violated: boolean }[]
+}
+export interface DRDashboard {
+  generated: string
+  protection_coverage: ProtectionCoverage
+  rpo?: RPOReportInfo
+  last_successful_backup?: string
+  backup_age_seconds: number
+  restore_verification: RestoreVerification
+  schedules: DrillScheduleInfo[]
+}
+export interface DistributionTargetSpec {
+  target_repo_key: string
+  enabled: boolean
+}
+export interface DistributionGroup {
+  id: number
+  name: string
+  source_repo_key: string
+  source_branch: string
+  target_branch: string
+  sync_mode: string
+  cron: string
+  description?: string
+}
+export interface DistributionMemberStatus {
+  task_key: string
+  target_repo_key: string
+  target_platform?: string
+  enabled: boolean
+  last_status: string
+  last_run_at?: string
+  drift_status?: string
+}
+export interface DistributionGroupStatus {
+  group: DistributionGroup
+  members: DistributionMemberStatus[]
+  healthy: number
+  degraded: number
+  disabled: number
+  unrun: number
+  total_runs: number
+  success_rate: number
+  updated_at: string
+}
+export interface DistributionGroupSummary {
+  group: DistributionGroup
+  member_keys: string[]
+  healthy: number
+  members: number
+}
+export interface DistributionGroupCreateResult {
+  group: DistributionGroup
+  members: { key: string; target_repo_key: string }[]
+  skipped: number
+}
+
 export const opsApi = {
   overview: () => http.get<unknown, OverviewData>('/ops/overview'),
   opsTodo: () => http.get<unknown, OpsTodoData>('/ops/todo'),
@@ -209,6 +297,38 @@ export const opsApi = {
     http.get<unknown, ManifestVerifyResult>('/ops/backup-manifest/verify'),
   rpoReport: (maxSeconds = 0) =>
     http.get<unknown, RPOReport>('/ops/rpo', { params: { max_seconds: maxSeconds } }),
+
+  // ===== DR Dashboard / 演练计划(#55;core DRDashboard 契约) =====
+  drDashboard: (maxSeconds = 0) =>
+    http.get<unknown, DRDashboard>('/ops/dr-dashboard', { params: { max_seconds: maxSeconds } }),
+  listDrillSchedules: () =>
+    http.get<unknown, DrillSchedule[]>('/ops/dr-schedules'),
+  upsertDrillSchedule: (taskKey: string, cron: string) =>
+    http.post<unknown, { status: string }>('/ops/dr-schedules', { task_key: taskKey, cron }),
+  deleteDrillSchedule: (taskKey: string) =>
+    http.post<unknown, { status: string }>('/ops/dr-schedules/delete', { task_key: taskKey }),
+
+  // ===== 分发组(#54) =====
+  listDistributionGroups: () =>
+    http.get<unknown, DistributionGroupSummary[]>('/distribution'),
+  createDistributionGroup: (body: {
+    name: string
+    description?: string
+    source_repo_key: string
+    source_branch?: string
+    target_branch?: string
+    sync_mode?: string
+    cron?: string
+    targets: { target_repo_key: string; enabled: boolean }[]
+  }) => http.post<unknown, DistributionGroupCreateResult>('/distribution', body),
+  distributionGroupStatus: (name: string) =>
+    http.get<unknown, DistributionGroupStatus>('/distribution/status', { params: { name } }),
+  deleteDistributionGroup: (name: string) =>
+    http.post<unknown, { status: string; unbound: number }>('/distribution/delete', { name }),
+  addDistributionTarget: (name: string, targetRepoKey: string, enabled = true) =>
+    http.post<unknown, unknown>('/distribution/target', {
+      name, target_repo_key: targetRepoKey, enabled,
+    }),
 
   // P1 元数据资产
   metadataBackup: (repo_key: string, opts?: { with_archives?: boolean; with_assets?: boolean; with_gists?: boolean }) =>

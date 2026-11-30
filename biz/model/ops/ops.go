@@ -13360,3 +13360,36 @@ func (p *ApplyTemplateReq) String() string {
 	return fmt.Sprintf("ApplyTemplateReq(%+v)", *p)
 
 }
+
+// ===== DR Dashboard / 演练计划(core #58 契约,壳层 #55) =====
+type DrillScheduleReq struct {
+	TaskKey *string `thrift:"taskKey,1,optional" form:"task_key" json:"task_key,omitempty" query:"task_key"`
+	Cron    *string `thrift:"cron,2,optional" form:"cron" json:"cron,omitempty" query:"cron"`
+}
+
+// ===== 分发组(壳层 #54,core 数据层 v19) =====
+type DistributionTargetSpecReq struct {
+	TargetRepoKey string `thrift:"targetRepoKey,1" form:"target_repo_key" json:"target_repo_key"`
+	Enabled       bool   `thrift:"enabled,2" form:"enabled" json:"enabled"`
+}
+
+type CreateDistributionGroupReq struct {
+	Name          string                      `thrift:"name,1" form:"name" json:"name"`
+	Description   string                      `thrift:"description,2,optional" form:"description" json:"description,omitempty"`
+	SourceRepoKey string                      `thrift:"sourceRepoKey,3" form:"source_repo_key" json:"source_repo_key"`
+	SourceBranch  string                      `thrift:"sourceBranch,4,optional" form:"source_branch" json:"source_branch,omitempty"`
+	TargetBranch  string                      `thrift:"targetBranch,5,optional" form:"target_branch" json:"target_branch,omitempty"`
+	SyncMode      string                      `thrift:"syncMode,6,optional" form:"sync_mode" json:"sync_mode,omitempty"`
+	Cron          string                      `thrift:"cron,7,optional" form:"cron" json:"cron,omitempty"`
+	Targets       []DistributionTargetSpecReq `thrift:"targets,8" form:"targets" json:"targets"`
+}
+
+type DistributionGroupOpReq struct {
+	Name string `thrift:"name,1" form:"name" json:"name" query:"name"`
+}
+
+type AddDistributionTargetReq struct {
+	Name          string `thrift:"name,1" form:"name" json:"name"`
+	TargetRepoKey string `thrift:"targetRepoKey,2" form:"target_repo_key" json:"target_repo_key"`
+	Enabled       bool   `thrift:"enabled,3" form:"enabled" json:"enabled"`
+}
