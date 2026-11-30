@@ -32,6 +32,8 @@ type SyncTaskInfo struct {
 	LastRunAt          string `thrift:"lastRunAt,16" form:"last_run_at" json:"last_run_at" query:"last_run_at"`
 	LastStatus         string `thrift:"lastStatus,17" form:"last_status" json:"last_status" query:"last_status"`
 	CreatedAt          string `thrift:"createdAt,18" form:"created_at" json:"created_at" query:"created_at"`
+	// DistributionGroupID 所属分发组(0=不属于;core #54,分发拓扑页消费)。
+	DistributionGroupID int64 `thrift:"distributionGroupId,29" form:"distribution_group_id" json:"distribution_group_id" query:"distribution_group_id"`
 }
 
 func NewSyncTaskInfo() *SyncTaskInfo {

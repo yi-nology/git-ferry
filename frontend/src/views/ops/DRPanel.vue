@@ -68,16 +68,16 @@
       row-key="task_key" size="middle" style="margin-top: 12px" :pagination="false">
       <template #bodyCell="{ column, record }">
         <template v-if="column.key === 'status'">
-          <a-tag :color="record.last_status === 'success' ? 'green' : record.last_status === 'failed' ? 'red' : 'default'">
-            {{ record.last_status || '待首轮' }}
+          <a-tag :color="record.lastStatus === 'success' ? 'green' : record.lastStatus === 'failed' ? 'red' : 'default'">
+            {{ record.lastStatus || '待首轮' }}
           </a-tag>
         </template>
-        <template v-else-if="column.key === 'scope'">{{ record.task_key || '全局(全部 bundle)' }}</template>
+        <template v-else-if="column.key === 'scope'">{{ record.taskKey || '全局(全部 bundle)' }}</template>
         <template v-else-if="column.key === 'next'">
-          {{ record.next_fire_at?.replace('T', ' ').slice(0, 19) || '—' }}
+          {{ record.nextFireAt?.replace('T', ' ').slice(0, 19) || '—' }}
         </template>
         <template v-else-if="column.key === 'op'">
-          <a-button size="small" danger @click="removeSchedule(record.task_key)">删除</a-button>
+          <a-button size="small" danger @click="removeSchedule(record.taskKey)">删除</a-button>
         </template>
       </template>
     </a-table>
