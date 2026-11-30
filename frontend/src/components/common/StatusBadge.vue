@@ -28,6 +28,9 @@ const text = computed(() => statusLabel(props.status))
   border-radius: $radius-sm;
   font-size: 12px;
   font-weight: 500;
+  // #56 走查:4 字状态(部分成功/待对账)在 90px 状态列里折成两行 ——
+  // badge 永不折行,列宽不足时由列 ellipsis 兜底。
+  white-space: nowrap;
 
   &.success { background: #f6ffed; color: $success; }
   &.running { background: #e6f7ff; color: $primary; }

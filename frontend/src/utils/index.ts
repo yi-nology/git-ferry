@@ -30,6 +30,8 @@ export function statusText(status: string | undefined): string {
     success: '成功',
     running: '运行中',
     failed: '失败',
+    partial: '部分成功', // #56
+    unknown: '待对账', // #56
     received: '已接收',
     processed: '已处理',
     active: '活跃',

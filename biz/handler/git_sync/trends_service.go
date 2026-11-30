@@ -32,5 +32,8 @@ func OpsTrends(ctx context.Context, c *app.RequestContext) {
 		"success":      res.Success,
 		"failed":       res.Failed,
 		"success_rate": res.SuccessRate,
+		// #56 四值语义:partial/unknown 不计入 failed,单独回传。
+		"partial": res.Partial,
+		"unknown": res.Unknown,
 	})
 }

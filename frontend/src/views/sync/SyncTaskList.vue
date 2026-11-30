@@ -19,6 +19,9 @@
         { label: '成功', value: successCount, tone: 'success' },
         { label: '运行中', value: runningCount, tone: 'info' },
         { label: '失败', value: failedCount, tone: failedCount ? 'danger' : 'default' },
+        // #56:partial/unknown 单独上卡(>0 才显示),不并进失败
+        ...(partialCount ? [{ label: '部分成功', value: partialCount, tone: 'warning' as const }] : []),
+        ...(unknownCount ? [{ label: '待对账', value: unknownCount, tone: 'warning' as const }] : []),
       ]"
     />
 
@@ -43,6 +46,8 @@
         <a-select-option value="success">成功</a-select-option>
         <a-select-option value="running">运行中</a-select-option>
         <a-select-option value="failed">失败</a-select-option>
+        <a-select-option value="partial">部分成功</a-select-option>
+        <a-select-option value="unknown">待对账</a-select-option>
       </a-select>
       <a-select
         v-model:value="filters.repo_key"
@@ -338,15 +343,20 @@ function clearSelection() {
 
 // -- Computed stats (单次遍历) --
 const taskStats = computed(() => {
-  let success = 0, running = 0, failed = 0
+  let success = 0, running = 0, failed = 0, partial = 0, unknown = 0
   for (const t of taskStore.tasks) {
     if (t.last_status === STATUS.Success) success++
     else if (t.last_status === STATUS.Running) running++
     else if (t.last_status === STATUS.Failed) failed++
+    else if (t.last_status === STATUS.Partial) partial++ // #56:不混入成功/失败
+    else if (t.last_status === STATUS.Unknown) unknown++
   }
-  return { success, running, failed }
+  return { success, running, failed, partial, unknown }
 })
 const successCount = computed(() => taskStats.value.success)
+// #56:partial/unknown 只在 >0 时上卡,避免常态下多两个 0 噪音
+const partialCount = computed(() => taskStats.value.partial)
+const unknownCount = computed(() => taskStats.value.unknown)
 const runningCount = computed(() => taskStats.value.running)
 const failedCount = computed(() => taskStats.value.failed)
 

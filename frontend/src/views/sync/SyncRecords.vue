@@ -43,6 +43,8 @@
         <a-select-option value="success">成功</a-select-option>
         <a-select-option value="failed">失败</a-select-option>
         <a-select-option value="running">运行中</a-select-option>
+        <a-select-option value="partial">部分成功</a-select-option>
+        <a-select-option value="unknown">待对账</a-select-option>
       </a-select>
       <a-select
         v-model:value="filters.trigger"
@@ -313,7 +315,7 @@ const columns = [
   { title: '任务名称', key: 'task', width: 160, ellipsis: true },
   { title: '源 → 目标', key: 'flow', minWidth: 260 },
   { title: '触发方式', key: 'trigger', width: 100, align: 'center' as const },
-  { title: '状态', key: 'status', width: 90, align: 'center' as const },
+  { title: '状态', key: 'status', width: 104, align: 'center' as const },
   { title: '耗时', key: 'duration', width: 100 },
   { title: '操作', key: 'actions', width: 120, align: 'center' as const },
 ]

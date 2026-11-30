@@ -4,12 +4,15 @@
 // 索引函数已做兜底(未知状态原样展示/归 idle),无需收窄类型
 
 export type StatusKind = 'success' | 'running' | 'failed' | 'warning' | 'idle'
-export type StatusValue = 'success' | 'running' | 'failed' | 'received' | 'processed' | 'active' | 'idle' | 'stopped' | 'pending' | 'error' | 'warning' | 'disabled'
+export type StatusValue = 'success' | 'running' | 'failed' | 'partial' | 'unknown' | 'received' | 'processed' | 'active' | 'idle' | 'stopped' | 'pending' | 'error' | 'warning' | 'disabled'
 
 export const STATUS_LABEL: Record<string, string> = {
   success: '成功',
   running: '运行中',
   failed: '失败',
+  // #56 四值语义:partial/unknown 不再落到 fallback 裸英文。
+  partial: '部分成功',
+  unknown: '待对账',
   received: '已接收',
   processed: '已处理',
   active: '活跃',
@@ -26,6 +29,8 @@ export const STATUS_KIND: Record<string, StatusKind> = {
   success: 'success',
   running: 'running',
   failed: 'failed',
+  partial: 'warning', // 部分达成:警示而非失败
+  unknown: 'warning', // 远端状态未知,待对账收敛
   received: 'running',
   processed: 'success',
   active: 'success',
@@ -53,6 +58,8 @@ export const STATUS_COLOR: Record<string, string> = {
   success: 'green',
   running: 'blue',
   failed: 'red',
+  partial: 'orange', // 部分成功:橙
+  unknown: 'purple', // 待对账:紫,与失败红/部分橙可区分
   received: 'blue',
   processed: 'green',
   active: 'green',
@@ -74,5 +81,7 @@ export const STATUS = {
   Success: 'success',
   Running: 'running',
   Failed: 'failed',
+  Partial: 'partial',
+  Unknown: 'unknown',
   Idle: 'idle',
 } as const
