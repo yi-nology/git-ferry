@@ -239,12 +239,12 @@ func TestTaskList_SearchFilterHonored(t *testing.T) {
 	ctx := context.Background()
 
 	hit, err := svc.CreateTask(ctx, &corebridge.CreateTaskRequest{
-		Name: "probe-search-hit-" + itoa(uint(time.Now().UnixNano()%1e9)),
+		Name:          "probe-search-hit-" + itoa(uint(time.Now().UnixNano()%1e9)),
 		SourceRepoKey: "probe/src", TargetRepoKey: "probe/dst",
 	})
 	require.NoError(t, err)
 	miss, err := svc.CreateTask(ctx, &corebridge.CreateTaskRequest{
-		Name: "probe-search-miss-" + itoa(uint(time.Now().UnixNano()%1e9)),
+		Name:          "probe-search-miss-" + itoa(uint(time.Now().UnixNano()%1e9)),
 		SourceRepoKey: "probe/src", TargetRepoKey: "probe/dst",
 	})
 	require.NoError(t, err)
