@@ -2,6 +2,26 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.15.1] - 2026-12-01
+
+运行时 E2E(v3.15.0 真机走查)抓出的契约修复 + core v0.67.1 策略闸门补口。
+
+### Fixed
+
+- **任务列表/详情带 `distribution_group_id`**:SyncTaskInfo DTO 补字段
+  (thrift 29),converter 反射映射自动搬运——分发组成员任务的绑定关系
+  在任务面可见(建组→列表带 group_id;删组解绑→归 0,E2E 复验)。
+- **演练计划字段大小写对齐**:载荷是 core model 原生 camelCase
+  (taskKey/lastStatus/nextFireAt/lastError),前端类型误写 snake_case
+  ⇒ 计划表范围列恒显「全局」、结果列恒「待首轮」;前端对齐实际载荷。
+- **策略闸门旁路(core v0.67.1)**:core 侧 RunTaskAsync 补受理闸门
+  (core#74)——壳层 TaskRun/Retry/Rebuild 全走该入口,此前全局 deny run
+  照常受理且零评估留痕;现任何受理入口都过闸,deny 的触发不入队。
+
+### Changed
+
+- `go.mod`:git-ferry-core v0.67.0 → v0.67.1。
+
 ## [v3.15.0] - 2026-12-01
 
 外部评审收编第一批壳层侧落地:DR Dashboard(#55)+ 分发拓扑(#54)+ 告警闭环,
