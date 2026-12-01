@@ -2,6 +2,36 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.16.0] - 2026-12-02
+
+需求挖掘轮:core API 面与壳层暴露面 diff + 告警覆盖面 + 技术债 P0 归并,
+「让已建机制进入可运营形态」。core 依赖 v0.67.1 → v0.67.2。
+
+### Added
+
+- **策略引擎管理面(#61)**:`GET/POST /ops/policy-scopes`、
+  `POST /ops/policy-scopes/delete`、`GET /ops/policy-evaluations`、
+  `POST /ops/policy-preview`(干跑试算);运维中心新「操作策略」页——
+  三层继承链视图 + 规则编辑(action|effect|reason)+ 评估留痕审计表 +
+  试算;写路径 WriteGuard(admin),操作者入审计哈希链。
+- **通知渠道注册为具名持久消费者(#62)**:`NotifyRunSync` 同步形态 +
+  runwatch 注册 `notify:channels`——渠道失败进 event_deliveries 退避
+  重试闭环(#55 机制激活;此前壳层零注册,渠道 500 fire-and-forget)。
+- **RPO 违约告警接线(#76 配套)**:runwatch 订阅 `dr.rpo_violated` →
+  通知渠道恒发;生命周期循环启动条件修复(只配 backup_dir 的部署
+  此前没有任何周期面)。
+- **投递闭环运维面(#63)**:`GET /ops/deliveries/health`、
+  `POST /ops/deliveries/reset-exhausted`;CLI `gitferry ops +deliveries
+  [--reset-exhausted]`——OpsTodo delivery 项的 action 死引用转真。
+- **运行尝试历史(#64 配套)**:`GET /ops/run-attempts?run_id=`(core
+  ListRunAttempts 透出);直跑/毒丸空集呈现。
+- **演练计划启停(#64)**:`POST /ops/dr-schedules/set-enabled` +
+  DRPanel 计划创建对话框与启用/停用开关。
+
+### Changed
+
+- `go.mod`:git-ferry-core v0.67.2。OpenAPI 重生成(139 → 147 paths)。
+
 ## [v3.15.1] - 2026-12-01
 
 运行时 E2E(v3.15.0 真机走查)抓出的契约修复 + core v0.67.1 策略闸门补口。

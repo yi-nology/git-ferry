@@ -31,6 +31,9 @@
         <a-tab-pane key="governance" tab="治理对账">
           <GovernancePanel />
         </a-tab-pane>
+        <a-tab-pane key="policy" tab="操作策略">
+          <PolicyPanel />
+        </a-tab-pane>
       </a-tabs>
     </div>
   </div>
@@ -47,6 +50,7 @@ import DeployKeyPanel from './DeployKeyPanel.vue'
 import BackupPanel from './BackupPanel.vue'
 import DRPanel from './DRPanel.vue'
 import DistributionPanel from './DistributionPanel.vue'
+import PolicyPanel from './PolicyPanel.vue'
 import GovernancePanel from './GovernancePanel.vue'
 
 defineOptions({ name: 'OpsCenter' })

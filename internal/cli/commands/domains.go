@@ -469,12 +469,27 @@ func newOpsCmd() *cobra.Command {
 		opsForcePushApprovalsCmd(),
 		sc("+retry-batch", "批量重试失败任务（危险）", opsRetryBatch),
 		sc("+drill", "灾备演练（危险）", opsDrill),
+		opsDeliveriesCmd(),
 		sc("+rebuild", "任务全量重建（危险）", opsRebuild),
 		opsPushBackupCmd(),
 		opsRepoFilesCmd(),
 		opsMetadataRestoreCmd(),
 	)
 	return cmd
+}
+
+// opsDeliveriesCmd 投递闭环运维(#63):概览 + 人工处置重置超预算投递
+// ——core OpsTodo delivery:stuck 项的 action 指向本命令(此前是死引用)。
+func opsDeliveriesCmd() *cobra.Command {
+	c := sc("+deliveries", "事件投递闭环健康（--reset-exhausted 人工处置）", func(c *client.Client, _ *config.Config, cmd *cobra.Command, _ []string) (*output.Envelope, error) {
+		if flagBool(cmd, "reset-exhausted") {
+			return c.Post("/api/v1/ops/deliveries/reset-exhausted", map[string]any{})
+		}
+		return c.Get("/api/v1/ops/deliveries/health", nil)
+	})
+	f := c.Flags()
+	f.Bool("reset-exhausted", false, "人工处置后重置全部超预算投递（回到 pending 重试）")
+	return c
 }
 
 // opsPushBackupCmd 注册 push-backup 自己的 flag。

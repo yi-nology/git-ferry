@@ -9,7 +9,20 @@
       <a-button @click="verifyAuditChain">审计链校验</a-button>
       <a-button @click="exportReport('json')">导出 JSON</a-button>
       <a-button @click="exportReport('csv')">导出 CSV</a-button>
+      <a-button type="primary" @click="showCreateSchedule = true">新建演练计划</a-button>
     </a-space>
+
+    <!-- 演练计划创建(#64:taskKey 空=全局;cron 经后端校验) -->
+    <a-modal v-model:open="showCreateSchedule" title="新建演练计划" @ok="createSchedule" :confirm-loading="scheduleCreating">
+      <a-form layout="vertical">
+        <a-form-item label="范围任务 key(留空 = 全局,演练备份目录全部 bundle)">
+          <a-input v-model:value="scheduleForm.taskKey" placeholder="留空 = 全局" />
+        </a-form-item>
+        <a-form-item label="cron 表达式" required>
+          <a-input v-model:value="scheduleForm.cron" placeholder="0 3 * * *" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
 
     <!-- 恢复就绪度(#55:六指标一次取回,core DRDashboard 契约) -->
     <a-divider style="margin: 12px 0">恢复就绪度</a-divider>
@@ -77,7 +90,12 @@
           {{ record.nextFireAt?.replace('T', ' ').slice(0, 19) || '—' }}
         </template>
         <template v-else-if="column.key === 'op'">
-          <a-button size="small" danger @click="removeSchedule(record.taskKey)">删除</a-button>
+          <a-space>
+            <a-button size="small" @click="toggleSchedule(record.taskKey, !record.enabled)">
+              {{ record.enabled ? '停用' : '启用' }}
+            </a-button>
+            <a-button size="small" danger @click="removeSchedule(record.taskKey)">删除</a-button>
+          </a-space>
         </template>
       </template>
     </a-table>
@@ -235,6 +253,35 @@ async function loadDashboard() {
     dash.value = await opsApi.drDashboard()
   } catch (e) {
     notifyError(e, '加载恢复就绪度失败')
+  }
+}
+
+const showCreateSchedule = ref(false)
+const scheduleCreating = ref(false)
+const scheduleForm = ref({ taskKey: '', cron: '' })
+
+async function createSchedule() {
+  scheduleCreating.value = true
+  try {
+    await opsApi.upsertDrillSchedule(scheduleForm.value.taskKey.trim(), scheduleForm.value.cron.trim())
+    notifySuccess('演练计划已创建')
+    showCreateSchedule.value = false
+    scheduleForm.value = { taskKey: '', cron: '' }
+    await loadDashboard()
+  } catch (e) {
+    notifyError(e, '创建演练计划失败')
+  } finally {
+    scheduleCreating.value = false
+  }
+}
+
+async function toggleSchedule(taskKey: string, enabled: boolean) {
+  try {
+    await opsApi.setDrillScheduleEnabled(taskKey, enabled)
+    notifySuccess(enabled ? '已启用' : '已停用')
+    await loadDashboard()
+  } catch (e) {
+    notifyError(e, '启停失败')
   }
 }
 

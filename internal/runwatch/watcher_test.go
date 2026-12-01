@@ -44,6 +44,12 @@ func (f *fakeSvc) SubscribeReconcileDrift(func(corebridge.ReconcileDrift)) func(
 
 func (f *fakeSvc) SubscribeDrillFailures(func(corebridge.DrillFailure)) func() { return func() {} }
 
+func (f *fakeSvc) SubscribeRPORViolations(func(corebridge.RPOViolation)) func() { return func() {} }
+
+func (f *fakeSvc) SubscribeRunsDurable(string, func(corebridge.RunEvent) error) func() {
+	return func() {}
+}
+
 func (f *fakeSvc) AutoRetry() *corebridge.RetryTracker {
 	if f.retry == nil {
 		f.retry = corebridge.NewRetryTracker(0)

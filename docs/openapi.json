@@ -6166,6 +6166,41 @@
         ]
       }
     },
+    "/api/v1/ops/deliveries/health": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "投递闭环健康(pending/exhausted/stalled)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/deliveries/reset-exhausted": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "人工处置重置超预算投递",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
     "/api/v1/ops/deploy-key": {
       "post": {
         "requestBody": {
@@ -6415,6 +6450,28 @@
           }
         },
         "summary": "删除演练计划",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/dr-schedules/set-enabled": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "演练计划启停",
         "tags": [
           "Ops"
         ]
@@ -6795,6 +6852,96 @@
         ]
       }
     },
+    "/api/v1/ops/policy-evaluations": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "策略评估留痕审计",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/policy-preview": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "策略评估预览(干跑)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/policy-scopes": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "策略层列表(统一策略引擎)",
+        "tags": [
+          "Ops"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "创建/更新策略层(version 递增)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/policy-scopes/delete": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "删除策略层",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
     "/api/v1/ops/push-backup": {
       "post": {
         "requestBody": {
@@ -6978,6 +7125,19 @@
           }
         },
         "summary": "RPO/RTO 报告",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/run-attempts": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "运行尝试历史(按 run 反查)",
         "tags": [
           "Ops"
         ]

@@ -13393,3 +13393,32 @@ type AddDistributionTargetReq struct {
 	TargetRepoKey string `thrift:"targetRepoKey,2" form:"target_repo_key" json:"target_repo_key"`
 	Enabled       bool   `thrift:"enabled,3" form:"enabled" json:"enabled"`
 }
+
+// ===== 策略引擎管理面(#61) =====
+type PolicyRuleReq struct {
+	Action string `thrift:"action,1" form:"action" json:"action"`
+	Effect string `thrift:"effect,2" form:"effect" json:"effect"`
+	Reason string `thrift:"reason,3,optional" form:"reason" json:"reason,omitempty"`
+}
+
+type PolicyScopeUpsertReq struct {
+	Scope string          `thrift:"scope,1" form:"scope" json:"scope"`
+	Rules []PolicyRuleReq `thrift:"rules,2" form:"rules" json:"rules"`
+}
+
+type PolicyScopeOpReq struct {
+	Scope string `thrift:"scope,1" form:"scope" json:"scope" query:"scope"`
+}
+
+type PolicyPreviewReq struct {
+	Domain      string `thrift:"domain,1" form:"domain" json:"domain" query:"domain"`
+	Action      string `thrift:"action,2" form:"action" json:"action" query:"action"`
+	TaskKey     string `thrift:"taskKey,3,optional" form:"task_key" json:"task_key,omitempty" query:"task_key"`
+	PlatformKey string `thrift:"platformKey,4,optional" form:"platform_key" json:"platform_key,omitempty" query:"platform_key"`
+}
+
+// ===== 演练计划启停(#64) =====
+type DrillScheduleEnableReq struct {
+	TaskKey *string `thrift:"taskKey,1,optional" form:"task_key" json:"task_key,omitempty" query:"task_key"`
+	Enabled bool    `thrift:"enabled,2" form:"enabled" json:"enabled"`
+}
