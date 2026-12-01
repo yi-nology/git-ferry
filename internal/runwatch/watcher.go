@@ -11,6 +11,8 @@
 package runwatch
 
 import (
+	"strconv"
+
 	"cmp"
 	"context"
 	"slices"
@@ -53,6 +55,11 @@ type SyncService interface {
 	SubscribeReconcileDrift(fn func(corebridge.ReconcileDrift)) func()
 	// SubscribeDrillFailures 订阅 DR 演练失败事件(core #58,告警闭环 #55)。
 	SubscribeDrillFailures(fn func(corebridge.DrillFailure)) func()
+	// SubscribeRPORViolations 订阅 RPO 违约事件(core #76,告警闭环)。
+	SubscribeRPORViolations(fn func(corebridge.RPOViolation)) func()
+	// SubscribeRunsDurable 注册具名持久消费者(#62):渠道失败进
+	// event_deliveries 退避重试闭环(#55 机制激活)。
+	SubscribeRunsDurable(name string, fn func(corebridge.RunEvent) error) func()
 	// AutoRetry 失败自动补偿的策略计数器。
 	AutoRetry() *corebridge.RetryTracker
 }
@@ -132,11 +139,30 @@ func (w *Watcher) Start(ctx context.Context) {
 		cancelDrill := w.svc.SubscribeDrillFailures(func(f corebridge.DrillFailure) {
 			w.onDrillFailure(&f)
 		})
+		// RPO 违约告警(#76 闭环):core outbox dr.rpo_violated → 通知渠道。
+		cancelRPO := w.svc.SubscribeRPORViolations(func(v corebridge.RPOViolation) {
+			w.onRPOViolation(&v)
+		})
+		// 通知渠道注册为具名持久消费者(#62):渠道失败进 event_deliveries
+		// 退避重试闭环(#55 机制激活;legacy 订阅保留,两者受众语义独立)。
+		cancelDurable := w.svc.SubscribeRunsDurable("notify:channels", func(ev corebridge.RunEvent) error {
+			return w.notifier.NotifyRunSync(&notify.RunEvent{
+				TaskKey:  ev.TaskKey,
+				TaskName: taskNameOrEmpty(ev.Run),
+				RunID:    runIDOrZero(ev.Run),
+				Status:   runStatusOrEmpty(ev.Run),
+				Trigger:  ev.Trigger,
+				Error:    runErrorOrEmpty(ev.Run, ev.Err),
+				EndAt:    ev.At,
+			})
+		})
 		async.GoSafe(func() {
 			<-ctx.Done()
 			cancel()
 			cancelDrift()
 			cancelDrill()
+			cancelRPO()
+			cancelDurable()
 		})
 		logger.Info("run watcher started",
 			"mode", ModeEvent, "max_auto_retries", w.cfg.Retry.MaxAutoRetries)
@@ -165,6 +191,59 @@ func (w *Watcher) onRunEvent(ctx context.Context, ev *corebridge.RunEvent) {
 		return
 	}
 	w.emit(ctx, run)
+}
+
+// onRPOViolation RPO 违约 → 通知渠道(恒发,#76)。
+func (w *Watcher) onRPOViolation(v *corebridge.RPOViolation) {
+	w.notifier.NotifyDrift(&notify.DriftEvent{
+		TaskKey: v.TaskKey,
+		Status:  "rpo_violated",
+		Message: "RPO " + v.RPOHuman + " 超过窗口 " + humanWindow(v.MaxSeconds),
+		At:      v.At,
+	})
+}
+
+// humanWindow 秒 → 人类可读窗口(告警正文用,不带库依赖)。
+func humanWindow(sec int64) string {
+	switch {
+	case sec >= 86400:
+		return strconv.FormatInt(sec/86400, 10) + "d"
+	case sec >= 3600:
+		return strconv.FormatInt(sec/3600, 10) + "h"
+	case sec >= 60:
+		return strconv.FormatInt(sec/60, 10) + "m"
+	default:
+		return strconv.FormatInt(sec, 10) + "s"
+	}
+}
+
+// run 快照字段的安全取值(持久消费者重投路径 Run=nil,状态以库为准)。
+func taskNameOrEmpty(r *corebridge.SyncRun) string {
+	if r == nil {
+		return ""
+	}
+	return r.TaskKey // SyncRun 无 TaskName,通知正文以 task key 呈现
+}
+func runIDOrZero(r *corebridge.SyncRun) uint {
+	if r == nil {
+		return 0
+	}
+	return r.ID
+}
+func runStatusOrEmpty(r *corebridge.SyncRun) string {
+	if r == nil {
+		return ""
+	}
+	return r.Status
+}
+func runErrorOrEmpty(r *corebridge.SyncRun, err error) string {
+	if r != nil && r.ErrorMessage != "" {
+		return r.ErrorMessage
+	}
+	if err != nil {
+		return err.Error()
+	}
+	return ""
 }
 
 // onDrillFailure DR 演练失败 → 通知渠道(恒发,octopus 链路 #55)。

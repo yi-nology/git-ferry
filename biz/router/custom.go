@@ -117,6 +117,18 @@ func CustomizedRegister(r *server.Hertz) {
 	ops.GET("/dr-schedules", git_sync.ListDrillSchedules)
 	ops.POST("/dr-schedules", git_sync.WriteGuard(), git_sync.UpsertDrillSchedule)
 	ops.POST("/dr-schedules/delete", git_sync.WriteGuard(), git_sync.DeleteDrillSchedule)
+	ops.POST("/dr-schedules/set-enabled", git_sync.WriteGuard(), git_sync.SetDrillScheduleEnabled)
+	// 统一策略引擎管理面(#61):读 admin/写 admin(RBAC 把关入口,策略管条件)。
+	ops.GET("/policy-scopes", git_sync.ListPolicyScopes)
+	ops.POST("/policy-scopes", git_sync.WriteGuard(), git_sync.UpsertPolicyScope)
+	ops.POST("/policy-scopes/delete", git_sync.WriteGuard(), git_sync.DeletePolicyScope)
+	ops.GET("/policy-evaluations", git_sync.ListPolicyEvaluations)
+	ops.POST("/policy-preview", git_sync.PreviewPolicy)
+	// 投递闭环运维面(#63)。
+	ops.GET("/deliveries/health", git_sync.DeliveryHealth)
+	ops.POST("/deliveries/reset-exhausted", git_sync.WriteGuard(), git_sync.ResetExhaustedDeliveries)
+	// 运行尝试历史(#64;core ListRunAttempts 透出)。
+	ops.GET("/run-attempts", git_sync.RunAttempts)
 	// 分发组(壳层 #54;core 数据层 v0.67.0)。
 	dist := ops.Group("/distribution")
 	dist.GET("", git_sync.ListDistributionGroups)

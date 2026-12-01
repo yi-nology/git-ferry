@@ -77,6 +77,46 @@ func (n *Notifier) NotifyRun(ev *RunEvent) {
 	})
 }
 
+// NotifyRunSync 同步形态(#62):返回是否全部渠道投递成功——具名持久
+// 消费者(SubscribeRunsDurable)的回调契约要求 error,失败进
+// event_deliveries 退避重试闭环(#55 机制激活;此前壳层零注册,闭环休眠)。
+// 幂等契约:at-least-once 下渠道可能收到重复通知(与 drift/drill 告警同)。
+// Enabled=false 或命中 OnlyFail 过滤时返回 nil(视为「无需投递」,不耗预算)。
+func (n *Notifier) NotifyRunSync(ev *RunEvent) error {
+	if n == nil || ev == nil || !n.cfg.Enabled() {
+		return nil
+	}
+	if n.cfg.OnlyFail && ev.Status == "success" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), notifyChannelTimeout*4)
+	defer cancel()
+	var errs []error
+	// 与 pushAll 同渠道集;逐渠道独立成败,聚合首个错误供 last_error 落库。
+	for i := range n.cfg.Ntfy {
+		if err := n.sendNtfy(ctx, &n.cfg.Ntfy[i], ev); err != nil {
+			logger.Warn("notify ntfy (durable) failed", "error", redactError(err), "url", redactSecretURL(n.cfg.Ntfy[i].URL))
+			errs = append(errs, err)
+		}
+	}
+	for i := range n.cfg.Gotify {
+		if err := n.sendGotify(ctx, &n.cfg.Gotify[i], ev); err != nil {
+			logger.Warn("notify gotify (durable) failed", "error", redactError(err), "url", redactSecretURL(n.cfg.Gotify[i].URL))
+			errs = append(errs, err)
+		}
+	}
+	if n.cfg.Webhook != nil {
+		if err := n.sendWebhook(ctx, n.cfg.Webhook, ev); err != nil {
+			logger.Warn("notify webhook (durable) failed", "error", redactError(err))
+			errs = append(errs, err)
+		}
+	}
+	if len(errs) > 0 {
+		return errs[0]
+	}
+	return nil
+}
+
 // DriftEvent 对账漂移告警(低频、恒发——不走 Events 生命周期过滤)。
 type DriftEvent struct {
 	TaskKey     string

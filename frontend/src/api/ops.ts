@@ -238,6 +238,54 @@ export interface DistributionGroupCreateResult {
   skipped: number
 }
 
+// ===== 策略引擎/投递闭环/尝试历史类型(#61 #63 #64) =====
+export interface PolicyRule {
+  action: string
+  effect: 'allow' | 'deny' | 'require_approval'
+  reason?: string
+}
+export interface PolicyScope {
+  id: number
+  scope: string
+  version: number
+  enabled: boolean
+  rulesJson: string
+  updatedBy?: string
+  updatedAt?: string
+}
+export interface PolicyEvaluation {
+  id: number
+  domain: string
+  action: string
+  taskKey?: string
+  platformKey?: string
+  operator?: string
+  decision: string
+  reason: string
+  chainJson?: string
+  createdAt?: string
+}
+export interface PolicyEvaluationResult {
+  decision: string
+  reason: string
+  chain: { scope: string; version: number; action?: string; effect?: string; matched: boolean }[]
+}
+export interface DeliveryHealth {
+  pending: number
+  exhausted: number
+  stalled: number
+}
+export interface RunAttempt {
+  id: number
+  jobId: number
+  attemptNo: number
+  workerId: string
+  startedAt: string
+  finishedAt?: string
+  result: string
+  note?: string
+}
+
 export const opsApi = {
   overview: () => http.get<unknown, OverviewData>('/ops/overview'),
   opsTodo: () => http.get<unknown, OpsTodoData>('/ops/todo'),
@@ -330,6 +378,34 @@ export const opsApi = {
     http.post<unknown, unknown>('/distribution/target', {
       name, target_repo_key: targetRepoKey, enabled,
     }),
+
+  // ===== 演练计划启停(#64) =====
+  setDrillScheduleEnabled: (taskKey: string, enabled: boolean) =>
+    http.post<unknown, { status: string }>('/ops/dr-schedules/set-enabled', { task_key: taskKey, enabled }),
+
+  // ===== 统一策略引擎管理面(#61) =====
+  listPolicyScopes: () =>
+    http.get<unknown, PolicyScope[]>('/ops/policy-scopes'),
+  upsertPolicyScope: (scope: string, rules: { action: string; effect: string; reason?: string }[]) =>
+    http.post<unknown, { scope: string; version: number }>('/ops/policy-scopes', { scope, rules }),
+  deletePolicyScope: (scope: string) =>
+    http.post<unknown, { status: string }>('/ops/policy-scopes/delete', { scope }),
+  listPolicyEvaluations: (domain = '', decision = '', limit = 100) =>
+    http.get<unknown, PolicyEvaluation[]>('/ops/policy-evaluations', { params: { domain, decision, limit } }),
+  previewPolicy: (domain: string, action: string, taskKey = '', platformKey = '') =>
+    http.post<unknown, PolicyEvaluationResult>('/ops/policy-preview', {
+      domain, action, task_key: taskKey, platform_key: platformKey,
+    }),
+
+  // ===== 投递闭环运维(#63) =====
+  deliveriesHealth: () =>
+    http.get<unknown, DeliveryHealth>('/ops/deliveries/health'),
+  resetExhaustedDeliveries: () =>
+    http.post<unknown, { status: string; reset: number }>('/ops/deliveries/reset-exhausted', {}),
+
+  // ===== 运行尝试历史(#64;core ListRunAttempts) =====
+  runAttempts: (runId: number) =>
+    http.get<unknown, RunAttempt[]>('/ops/run-attempts', { params: { run_id: runId } }),
 
   // P1 元数据资产
   metadataBackup: (repo_key: string, opts?: { with_archives?: boolean; with_assets?: boolean; with_gists?: boolean }) =>

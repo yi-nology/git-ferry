@@ -120,12 +120,19 @@ type (
 	RestoreVerification = coreservice.RestoreVerification
 	DrillSchedule       = model.DrillSchedule
 	DrillFailure        = coreservice.DrillFailure
+	RPOViolation        = coreservice.RPOViolation
 	// 分发组(core #54 数据层,壳层 #54 契约)。
 	DistributionGroup              = model.DistributionGroup
 	DistributionGroupStatus        = model.DistributionGroupStatus
 	DistributionMemberStatus       = model.DistributionMemberStatus
 	DistributionTargetSpec         = model.DistributionTargetSpec
 	CreateDistributionGroupRequest = coreservice.CreateDistributionGroupRequest
+	// 统一策略引擎管理面(#61;core #60 类型)。
+	PolicySubject          = coreservice.PolicySubject
+	PolicyRule             = model.PolicyRule
+	PolicySet              = model.PolicySet
+	PolicyEvaluation       = model.PolicyEvaluation
+	PolicyEvaluationResult = coreservice.PolicyEvaluationResult
 )
 
 func DefaultPagination(offset, limit int) repository.Pagination {
