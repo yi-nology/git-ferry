@@ -116,6 +116,18 @@ func FromError(c *app.RequestContext, err error) {
 		Error(c, code, be.Message)
 		return
 	}
+	// 策略决策的 HTTP 语义(运行时 E2E 抓出:deny 落 500 会被运维误判为
+	// 服务故障;403 + 理由才是策略拒绝的正确形态,#60)。
+	if errors.Is(err, corebridge.ErrPolicyDenied) {
+		Error(c, consts.StatusForbidden, err.Error())
+		return
+	}
+	if errors.Is(err, corebridge.ErrPolicyApprovalRequired) {
+		// 423 Locked:资源存在但被策略锁住,需人工审批后重放;
+		// 与 409(状态冲突)区分。
+		Error(c, consts.StatusLocked, err.Error())
+		return
+	}
 	switch corebridge.Classify(err) {
 	case corebridge.ErrorClassNotFound:
 		NotFound(c, err.Error())
