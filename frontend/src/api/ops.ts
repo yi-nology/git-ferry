@@ -165,15 +165,16 @@ export interface RestoreVerification {
   chain_detail?: string
   drill_count: number
 }
+// 注:载荷直接来自 core model.DrillSchedule,camelCase(json tag 为 taskKey 等)。
 export interface DrillScheduleInfo {
   id: number
-  task_key: string
+  taskKey: string
   cron: string
   enabled: boolean
-  next_fire_at?: string
-  last_run_at?: string
-  last_status: string
-  last_error?: string
+  nextFireAt?: string
+  lastRunAt?: string
+  lastStatus: string
+  lastError?: string
 }
 export interface RPOReportInfo {
   generated: string
