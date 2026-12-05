@@ -20,7 +20,7 @@ require (
 	github.com/oekit/concurrency v0.40.0
 	github.com/oekit/core v0.18.0
 	github.com/oekit/hertz v0.14.2
-	github.com/oekit/logx v0.12.1
+	github.com/oekit/logx v0.14.0
 	github.com/oekit/metrics v0.4.3
 	github.com/oekit/pkg v0.61.5
 	github.com/prometheus/client_golang v1.25.0
