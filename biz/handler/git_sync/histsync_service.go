@@ -76,6 +76,14 @@ func HistoryChannelCreate(ctx context.Context, c *app.RequestContext) {
 	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", req.Name) {
 		return
 	}
+	// 跨项目目标：目标仓库属于别的项目时，必须对该项目也有写权限。
+	targetKey := ""
+	if req.TargetRepoKey != nil {
+		targetKey = *req.TargetRepoKey
+	}
+	if !requireRepoWrite(ctx, c, targetKey, "history-channel", req.Name) {
+		return
+	}
 	req.ProjectID = projectID
 	out, err := GetSyncService().CreateHistoryChannel(ctx, req)
 	if err != nil {
@@ -153,6 +161,12 @@ func HistoryChannelUpdate(ctx context.Context, c *app.RequestContext) {
 	if err := c.BindAndValidate(&req); err != nil {
 		response.BadRequest(c, err.Error())
 		return
+	}
+	// 更新可改目标仓库：新目标属于别的项目时，同样要对那个项目有写权限。
+	if req.TargetRepoKey != nil {
+		if !requireRepoWrite(ctx, c, *req.TargetRepoKey, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+			return
+		}
 	}
 	out, err := GetSyncService().UpdateHistoryChannel(ctx, id, req)
 	if err != nil {
@@ -327,11 +341,7 @@ func HistoryChannelApply(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
-	if !ok {
-		return
-	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+	if !requireHistoryChannelWrite(ctx, c, id) {
 		return
 	}
 	out, err := GetSyncService().HistoryApply(ctx, id)
@@ -403,11 +413,7 @@ func HistoryChannelPush(ctx context.Context, c *app.RequestContext) {
 			return
 		}
 	}
-	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
-	if !ok {
-		return
-	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+	if !requireHistoryChannelWrite(ctx, c, id) {
 		return
 	}
 	out, err := GetSyncService().HistoryPushWithOptions(ctx, id, corebridge.HistoryPushOptions{
@@ -705,11 +711,7 @@ func HistorySync(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
-	if !ok {
-		return
-	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+	if !requireHistoryChannelWrite(ctx, c, id) {
 		return
 	}
 	var req historySyncReq

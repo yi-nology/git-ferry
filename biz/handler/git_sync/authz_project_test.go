@@ -77,6 +77,20 @@ func TestProjectIsolation_TaskWrite(t *testing.T) {
 	_, err = svc.ProjectAdmin().SetGrant(ctx, "user", bob.ID, teamB.ID, model.RoleOperator, alice.ID)
 	require.NoError(t, err)
 
+	// 任务的目标仓库必须真实存在：创建时按目标仓库项目做跨项目写校验。
+	repoA, err := svc.CreateRepo(ctx, &corebridge.CreateRepoRequest{
+		Name:      fmt.Sprintf("target-a-%d", suffix),
+		RemoteURL: fmt.Sprintf("https://github.com/example/target-a-%d.git", suffix),
+		ProjectID: teamA.ID,
+	})
+	require.NoError(t, err)
+	repoB, err := svc.CreateRepo(ctx, &corebridge.CreateRepoRequest{
+		Name:      fmt.Sprintf("target-b-%d", suffix),
+		RemoteURL: fmt.Sprintf("https://github.com/example/target-b-%d.git", suffix),
+		ProjectID: teamB.ID,
+	})
+	require.NoError(t, err)
+
 	principalFor := func(u *model.User) authz.Principal {
 		global, projects, err := svc.Auth().EffectiveAccess(ctx, u.ID)
 		require.NoError(t, err)
@@ -96,7 +110,7 @@ func TestProjectIsolation_TaskWrite(t *testing.T) {
 
 	// 全局 admin 在 B 建任务。
 	code, env := doJSON(t, h, "/api/v1/sync/task/create", "admin",
-		fmt.Sprintf(`{"name":"b-task-%d","source_repo_key":"s","target_repo_key":"t","project_id":%d}`, suffix, teamB.ID))
+		fmt.Sprintf(`{"name":"b-task-%d","source_repo_key":"s","target_repo_key":%q,"project_id":%d}`, suffix, repoB.Key, teamB.ID))
 	require.Equal(t, http.StatusCreated, code, "env=%v", env)
 	taskB, ok := env["data"].(map[string]any)["task"].(map[string]any)
 	require.True(t, ok, "env=%v", env)
@@ -126,7 +140,7 @@ func TestProjectIsolation_TaskWrite(t *testing.T) {
 
 	// A 的 operator 可以改 A 的任务。
 	code, env = doJSON(t, h, "/api/v1/sync/task/create", "alice",
-		fmt.Sprintf(`{"name":"a-task-%d","source_repo_key":"s","target_repo_key":"t","project_id":%d}`, suffix, teamA.ID))
+		fmt.Sprintf(`{"name":"a-task-%d","source_repo_key":"s","target_repo_key":%q,"project_id":%d}`, suffix, repoA.Key, teamA.ID))
 	require.Equal(t, http.StatusCreated, code, "env=%v", env)
 	taskA, ok := env["data"].(map[string]any)["task"].(map[string]any)
 	require.True(t, ok, "env=%v", env)
@@ -135,8 +149,13 @@ func TestProjectIsolation_TaskWrite(t *testing.T) {
 		fmt.Sprintf(`{"key":%q,"name":"a-renamed"}`, keyA))
 	require.Equal(t, http.StatusOK, code, "env=%v", env)
 
+	// 跨项目目标：A 的 operator 不能建「落在 A、写向 B 仓库」的任务。
+	code, env = doJSON(t, h, "/api/v1/sync/task/create", "alice",
+		fmt.Sprintf(`{"name":"cross-%d","source_repo_key":"s","target_repo_key":%q,"project_id":%d}`, suffix, repoB.Key, teamA.ID))
+	require.Equal(t, http.StatusForbidden, code, "env=%v", env)
+
 	// 不存在的项目：创建直接拒绝（避免落一条无归属的孤儿资源）。
 	code, env = doJSON(t, h, "/api/v1/sync/task/create", "admin",
-		fmt.Sprintf(`{"name":"orphan-%d","source_repo_key":"s","target_repo_key":"t","project_id":%d}`, suffix, teamB.ID+99999))
+		fmt.Sprintf(`{"name":"orphan-%d","source_repo_key":"s","target_repo_key":%q,"project_id":%d}`, suffix, repoB.Key, teamB.ID+99999))
 	require.Equal(t, http.StatusBadRequest, code, "env=%v", env)
 }

@@ -13,6 +13,8 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
     均按资源 `project_id` 鉴权；拒绝写落 `authz.deny` 审计（actor/project/action）。
   - 项目作用域路由新增 `ProjectWriteGuard` 粗筛（全局写角色或任意项目角色），
     精确判定在 handler；历史回滚要求项目 `manage`。
+  - 跨项目引用校验：任务目标仓库、历史通道目标仓库、Webhook 规则关联任务
+    属于其他项目时，调用方必须对该项目也有写权限。
   - MCP/AI 工具层（run/retry/rebuild/histsync sync/override/凭据轮换/仓库连通性）
     在确认与预审批之前走同一 `Decide`。
   - 任务/仓库列表支持 `project_id` 过滤；镜像通道列表跟随顶栏项目切换器。

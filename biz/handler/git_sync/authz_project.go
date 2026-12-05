@@ -142,6 +142,57 @@ func projectIDForEvent(ctx context.Context, c *app.RequestContext, eventID uint)
 	return projectIDForRepo(ctx, c, e.RepoKey)
 }
 
+// requireRepoWrite 若给了仓库 key，则要求调用方对仓库所属项目有写权限。
+//
+// 用于「跨项目引用」校验：项目 A 的任务可以把内容推到项目 B 的仓库，
+// 只持有 A 的 operator 不能借任务拿到 B 的写权限。
+func requireRepoWrite(ctx context.Context, c *app.RequestContext, repoKey, resourceType, resourceKey string) bool {
+	if repoKey == "" {
+		return true
+	}
+	projectID, ok := projectIDForRepo(ctx, c, repoKey)
+	if !ok {
+		return false
+	}
+	return RequireProject(c, authz.ActionWrite, projectID, resourceType, resourceKey)
+}
+
+// requireHistoryChannelWrite 历史通道写判定：通道项目 + 目标仓库所属项目。
+func requireHistoryChannelWrite(ctx context.Context, c *app.RequestContext, channelID uint) bool {
+	ch, err := GetSyncService().GetHistoryChannel(ctx, channelID)
+	if err != nil || ch == nil {
+		lookupFailed(c, "history channel", err)
+		return false
+	}
+	key := strconv.FormatUint(uint64(channelID), 10)
+	if !RequireProject(c, authz.ActionWrite, normalizeProjectID(ch.ProjectID), "history-channel", key) {
+		return false
+	}
+	return requireRepoWrite(ctx, c, ch.TargetRepoKey, "history-target-repo", key)
+}
+
+// requireTaskKeysWrite webhook 规则关联任务的项目写判定。
+func requireTaskKeysWrite(ctx context.Context, c *app.RequestContext, taskKeys []string) bool {
+	p := PrincipalFromRequest(c)
+	for _, key := range taskKeys {
+		t, err := GetSyncService().GetTask(ctx, key)
+		if err != nil || t == nil {
+			response.BadRequest(c, fmt.Sprintf("task %s not found", key))
+			return false
+		}
+		pid := normalizeProjectID(t.ProjectID)
+		if !p.Decide(authz.ActionWrite, pid) {
+			RecordSecurityEvent(c, "authz.deny", "task", key,
+				fmt.Sprintf("action=write project_id=%d role=%s (webhook rule task key)", pid, p.Role))
+			response.Biz(c, response.NewBizError(403,
+				fmt.Sprintf("forbidden: task %s belongs to project %d", key, pid)))
+			c.Abort()
+			return false
+		}
+	}
+	return true
+}
+
 func pathID(c *app.RequestContext) (uint, bool) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil || id == 0 {

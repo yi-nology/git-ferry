@@ -70,6 +70,11 @@ func RuleCreate(ctx context.Context, c *app.RequestContext) {
 	}
 
 	taskKeys := stringx.SplitCSVNonEmpty(req.SyncTaskKeys)
+	// 规则关联的任务若是别的项目，必须对该项目也有写权限，
+	// 否则 A 的规则可以借 webhook 触发 B 的任务。
+	if !requireTaskKeysWrite(ctx, c, taskKeys) {
+		return
+	}
 
 	r, err := GetSyncService().CreateRule(ctx, &corebridge.CreateRuleRequest{
 		ProjectID: projectID,
@@ -106,6 +111,9 @@ func RuleUpdate(ctx context.Context, c *app.RequestContext) {
 	}
 
 	taskKeys := stringx.SplitCSVNonEmpty(req.SyncTaskKeys)
+	if !requireTaskKeysWrite(ctx, c, taskKeys) {
+		return
+	}
 
 	r, err := GetSyncService().UpdateRule(ctx, &corebridge.UpdateRuleRequest{
 		ID: uint(req.ID), Name: req.Name, EventType: req.EventType,

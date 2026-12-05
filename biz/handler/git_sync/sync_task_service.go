@@ -74,6 +74,11 @@ func TaskCreate(ctx context.Context, c *app.RequestContext) {
 	if !RequireProject(c, authz.ActionWrite, projectID, "task", req.Name) {
 		return
 	}
+	// 跨项目引用：目标仓库属于别的项目时，必须对该项目也有写权限，
+	// 否则 A 的 operator 可以建任务把内容推进 B。
+	if !requireRepoWrite(ctx, c, req.TargetRepoKey, "task", req.Name) {
+		return
+	}
 
 	t, err := GetSyncService().CreateTask(ctx, &corebridge.CreateTaskRequest{
 		ProjectID: projectID,
@@ -178,6 +183,10 @@ func TaskRun(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
+		return
+	}
+	// 目标仓库在别的项目时，执行同样需要那个项目的写权限。
+	if !requireRepoWrite(ctx, c, existing.TargetRepoKey, "task", req.Key) {
 		return
 	}
 	// 异步受理:同步执行可能分钟级,HTTP 不等它跑完;校验(存在/启用/并发快速失败)仍同步返回。
