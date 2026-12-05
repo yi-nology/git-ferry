@@ -66,6 +66,32 @@ func CustomizedRegister(r *server.Hertz) {
 	keysAPI.POST("", git_sync.AdminCreateAPIKey)
 	keysAPI.POST("/:id/revoke", git_sync.AdminRevokeAPIKey)
 
+	// ===== E2 项目作用域：项目 / 用户组 / 项目授权 =====
+	// 读放开（任意已认证用户），管理动作在 handler 内按全局/项目角色决策。
+	projectsAPI := r.Group("/api/v1/projects",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
+	projectsAPI.GET("", git_sync.ListProjects)
+	projectsAPI.POST("", git_sync.CreateProject)
+	projectsAPI.POST("/:id/update", git_sync.UpdateProject)
+	projectsAPI.GET("/:id/grants", git_sync.ListProjectGrants)
+	projectsAPI.POST("/:id/grants", git_sync.SetProjectGrant)
+	projectsAPI.POST("/:id/grants/:grantId/delete", git_sync.DeleteProjectGrant)
+	projectsAPI.POST("/:id/move", git_sync.MoveProjectResource)
+
+	groupsAPI := r.Group("/api/v1/groups",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
+	groupsAPI.GET("", git_sync.ListGroups)
+	groupsAPI.POST("", git_sync.CreateGroup)
+	groupsAPI.POST("/:id/update", git_sync.UpdateGroup)
+	groupsAPI.POST("/:id/delete", git_sync.DeleteGroup)
+	groupsAPI.GET("/:id/members", git_sync.ListGroupMembers)
+	groupsAPI.POST("/:id/members", git_sync.AddGroupMember)
+	groupsAPI.POST("/:id/members/delete", git_sync.RemoveGroupMember)
+
+	directoryAPI := r.Group("/api/v1/directory",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
+	directoryAPI.GET("/users", git_sync.UserDirectory)
+
 	// AI 助手（未启用时 handler 返回 501;鉴权与业务 API 同强度）
 	ai := r.Group("/api/v1/ai", routergitsync.AuthMiddleware())
 	ai.GET("/status", git_sync.AIStatus)
@@ -114,6 +140,10 @@ func CustomizedRegister(r *server.Hertz) {
 	ops.GET("/audit-report", git_sync.AuditReport)
 	ops.GET("/audit-chain/verify", git_sync.VerifyAuditChain)
 	ops.GET("/rbac", git_sync.GetRBAC)
+	// E3 访问复核（季度 review）：仅全局 admin，只读。
+	ops.GET("/access-review", git_sync.AdminGuard(), git_sync.AccessReview)
+	// E3 审计统计（拒绝/失败/安全事件分布）：仅全局 admin，只读。
+	ops.GET("/audit-stats", git_sync.AdminGuard(), git_sync.AuditStats)
 	ops.GET("/templates", git_sync.ListTemplates)
 	ops.POST("/templates", git_sync.WriteGuard(), git_sync.CreateTemplate)
 	ops.POST("/templates/delete", git_sync.WriteGuard(), git_sync.DeleteTemplate)

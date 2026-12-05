@@ -341,10 +341,11 @@ func mirrorSchemas() map[string]any {
 			"createdAt":    schStr(),
 		}),
 		"MirrorCreateChannelReq": schObj(map[string]any{
-			"name":    schStr(),
-			"mode":    schStr(),
-			"repoKey": schStr(),
-			"targets": schArr(schRef("MirrorTargetReq")),
+			"project_id": schInt64(),
+			"name":       schStr(),
+			"mode":       schStr(),
+			"repoKey":    schStr(),
+			"targets":    schArr(schRef("MirrorTargetReq")),
 			// 痕迹清理规则:发布前把内容里的内网痕迹清掉
 			// (身份改写只管 module path)。
 			"scrubRules": schArr(schObj(map[string]any{

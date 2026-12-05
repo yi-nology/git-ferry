@@ -16,6 +16,25 @@ export const useAuthStore = defineStore('auth', () => {
   const canWrite = computed(() => user.value?.role === 'admin' || user.value?.role === 'operator')
   const mustChangePassword = computed(() => !!user.value?.must_change_password)
 
+  /** 当前用户在指定项目的角色（未直接/经组授权则为空）。 */
+  function projectRole(projectId: number): 'admin' | 'operator' | 'readonly' | undefined {
+    if (!projectId) return undefined
+    return user.value?.projects?.[String(projectId)]
+  }
+
+  /** 项目级写权限：全局 admin/operator 或项目 admin/operator。 */
+  function canWriteProject(projectId: number): boolean {
+    if (canWrite.value) return true
+    const r = projectRole(projectId)
+    return r === 'admin' || r === 'operator'
+  }
+
+  /** 项目治理权限：全局 admin 或项目 admin。 */
+  function canManageProject(projectId: number): boolean {
+    if (isAdmin.value) return true
+    return projectRole(projectId) === 'admin'
+  }
+
   async function fetchMe() {
     try {
       const me = await authApi.me(mode.value === 'apikey' ? apiKey.value : undefined)
@@ -86,6 +105,9 @@ export const useAuthStore = defineStore('auth', () => {
     isAdmin,
     canWrite,
     mustChangePassword,
+    projectRole,
+    canWriteProject,
+    canManageProject,
     fetchMe,
     login,
     loginWithKey,

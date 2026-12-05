@@ -204,7 +204,11 @@ func (r *Registry) listHistoryOverrides(ctx context.Context, in historyOverrideL
 // 模型给出判定与依据 → 弹出确认 → 用户确认后才写入。
 // 这正是「AI 建议 + 人工确认」的闭环落点。
 func (r *Registry) setHistoryOverride(ctx context.Context, in historyOverrideInput) (string, error) { //nolint:gocritic // hugeParam: 同上——工具入参形状由 eino 的 schema 推断决定
-	return r.dangerGuard(ctx, "set_histsync_override", marshalJSON(in), func(ctx context.Context, args string) (string, error) {
+	projectID, err := r.historyChannelProjectID(ctx, in.ChannelID)
+	if err != nil {
+		return errJSON("解析历史同步通道项目归属失败", err), nil
+	}
+	return r.dangerGuardProject(ctx, "set_histsync_override", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
 		var in historyOverrideInput
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败: " + err.Error()}), nil
@@ -271,7 +275,11 @@ func (r *Registry) syncHistoryChannel(ctx context.Context, in historyChannelInpu
 			"error":  "forbidden: 强制推送需要 admin 角色(当前:" + string(role) + ")",
 		}), nil
 	}
-	return r.dangerGuard(ctx, "sync_histsync_channel", marshalJSON(in), func(ctx context.Context, args string) (string, error) {
+	projectID, err := r.historyChannelProjectID(ctx, in.ChannelID)
+	if err != nil {
+		return errJSON("解析历史同步通道项目归属失败", err), nil
+	}
+	return r.dangerGuardProject(ctx, "sync_histsync_channel", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
 		var in historyChannelInput
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败: " + err.Error()}), nil
@@ -332,7 +340,11 @@ type historyCredentialInput struct {
 
 // rotateHistoryTargetCredential 轮换推送目标的凭据(危险操作)。
 func (r *Registry) rotateHistoryTargetCredential(ctx context.Context, in historyCredentialInput) (string, error) {
-	return r.dangerGuard(ctx, "rotate_history_target_credential", marshalJSON(in), func(ctx context.Context, args string) (string, error) {
+	projectID, err := r.historyTargetProjectID(ctx, in.TargetID)
+	if err != nil {
+		return errJSON("解析推送目标项目归属失败", err), nil
+	}
+	return r.dangerGuardProject(ctx, "rotate_history_target_credential", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
 		var in historyCredentialInput
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败: " + err.Error()}), nil

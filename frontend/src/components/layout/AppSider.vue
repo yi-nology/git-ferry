@@ -98,6 +98,10 @@
           <template #icon><SettingOutlined /></template>
           <span>平台管理</span>
         </a-menu-item>
+        <a-menu-item key="/settings/projects">
+          <template #icon><FolderOutlined /></template>
+          <span>项目与授权</span>
+        </a-menu-item>
       </a-menu-item-group>
     </a-menu>
   </a-layout-sider>

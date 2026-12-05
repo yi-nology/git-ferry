@@ -128,12 +128,12 @@ func TestGoldenJSONShape(t *testing.T) {
 		{
 			name: "TaskInfo",
 			got:  ToTaskInfo(goldenTask()),
-			want: `{"id":11,"key":"task-key","name":"Task Name","source_repo_key":"src-repo","source_branch":"main","target_repo_key":"dst-repo","target_branch":"release","sync_mode":"mirror","cron":"0 * * * *","webhook_token":"","enabled":true,"git_tags":true,"git_force":true,"git_lfs":true,"git_push_prune":true,"force_push_policy":"allow","include_branches":"main,release/*","exclude_ref_patterns":"refs/pull/*","sync_wiki":true,"git_bundle":true,"submodules":true,"last_run_at":"2024-05-17 08:30:15","last_status":"success","created_at":"2024-05-17 08:30:15","distribution_group_id":0}`,
+			want: `{"id":11,"key":"task-key","name":"Task Name","source_repo_key":"src-repo","source_branch":"main","target_repo_key":"dst-repo","target_branch":"release","sync_mode":"mirror","cron":"0 * * * *","webhook_token":"","enabled":true,"git_tags":true,"git_force":true,"git_lfs":true,"git_push_prune":true,"force_push_policy":"allow","include_branches":"main,release/*","exclude_ref_patterns":"refs/pull/*","sync_wiki":true,"git_bundle":true,"submodules":true,"last_run_at":"2024-05-17 08:30:15","last_status":"success","created_at":"2024-05-17 08:30:15","distribution_group_id":0,"project_id":0}`,
 		},
 		{
 			name: "TaskInfoZero",
 			got:  ToTaskInfo(&model.SyncTask{}),
-			want: `{"id":0,"key":"","name":"","source_repo_key":"","source_branch":"","target_repo_key":"","target_branch":"","sync_mode":"","cron":"","webhook_token":"","enabled":false,"git_tags":false,"git_force":false,"git_lfs":false,"git_push_prune":false,"force_push_policy":"","include_branches":"","exclude_ref_patterns":"","sync_wiki":false,"git_bundle":false,"submodules":false,"last_run_at":"","last_status":"","created_at":"0001-01-01 00:00:00","distribution_group_id":0}`,
+			want: `{"id":0,"key":"","name":"","source_repo_key":"","source_branch":"","target_repo_key":"","target_branch":"","sync_mode":"","cron":"","webhook_token":"","enabled":false,"git_tags":false,"git_force":false,"git_lfs":false,"git_push_prune":false,"force_push_policy":"","include_branches":"","exclude_ref_patterns":"","sync_wiki":false,"git_bundle":false,"submodules":false,"last_run_at":"","last_status":"","created_at":"0001-01-01 00:00:00","distribution_group_id":0,"project_id":0}`,
 		},
 		{
 			name: "SyncRunInfo",
@@ -178,22 +178,22 @@ func TestGoldenJSONShape(t *testing.T) {
 		{
 			name: "RepoInfo",
 			got:  ToRepoInfo(goldenRepo()),
-			want: `{"id":41,"key":"repo-key","name":"Repo Name","platform":"github","platform_owner":"owner","platform_repo":"repo","clone_url":"https://github.com/owner/repo.git","ssh_url":"git@github.com:owner/repo.git","default_branch":"main","status":"active","created_at":"2024-05-17T08:30:15Z"}`,
+			want: `{"id":41,"key":"repo-key","name":"Repo Name","platform":"github","platform_owner":"owner","platform_repo":"repo","clone_url":"https://github.com/owner/repo.git","ssh_url":"git@github.com:owner/repo.git","default_branch":"main","status":"active","created_at":"2024-05-17T08:30:15Z","project_id":0}`,
 		},
 		{
 			name: "RepoInfoZero",
 			got:  ToRepoInfo(&model.Repo{}),
-			want: `{"id":0,"key":"","name":"","platform":"","platform_owner":"","platform_repo":"","clone_url":"","ssh_url":"","default_branch":"","status":"","created_at":"0001-01-01T00:00:00Z"}`,
+			want: `{"id":0,"key":"","name":"","platform":"","platform_owner":"","platform_repo":"","clone_url":"","ssh_url":"","default_branch":"","status":"","created_at":"0001-01-01T00:00:00Z","project_id":0}`,
 		},
 		{
 			name: "RuleInfo",
 			got:  ToRuleInfo(goldenRule()),
-			want: `{"id":61,"name":"Rule","repo_key":"repo-key","event_type":"push","branch_pattern":"main","action":"sync","sync_task_keys":"t1,t2","min_interval":60,"enabled":true,"description":"desc","created_at":"2024-05-17 08:30:15"}`,
+			want: `{"id":61,"name":"Rule","repo_key":"repo-key","project_id":0,"event_type":"push","branch_pattern":"main","action":"sync","sync_task_keys":"t1,t2","min_interval":60,"enabled":true,"description":"desc","created_at":"2024-05-17 08:30:15"}`,
 		},
 		{
 			name: "RuleInfoZero",
 			got:  ToRuleInfo(&model.WebhookRule{}),
-			want: `{"id":0,"name":"","repo_key":"","event_type":"","branch_pattern":"","action":"","sync_task_keys":"","min_interval":0,"enabled":false,"description":"","created_at":"0001-01-01 00:00:00"}`,
+			want: `{"id":0,"name":"","repo_key":"","project_id":0,"event_type":"","branch_pattern":"","action":"","sync_task_keys":"","min_interval":0,"enabled":false,"description":"","created_at":"0001-01-01 00:00:00"}`,
 		},
 		{
 			name: "EventInfo",

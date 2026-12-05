@@ -26,6 +26,36 @@ func NoStore(ctx context.Context, c *app.RequestContext) {
 	c.Next(ctx)
 }
 
+// attachAccess 加载项目级角色（E2）。
+//
+// overrideGlobal=true 时用 EffectiveAccess 的聚合全局角色覆盖认证器给的
+// 角色（会话/OIDC/DB Key 都以本地绑定为准）；env_key 的显式配置角色保留。
+//
+//nolint:gocritic // Principal 是值语义的小对象，拷贝是刻意的（避免 nil）
+func attachAccess(ctx context.Context, p authz.Principal, overrideGlobal bool) (authz.Principal, bool) {
+	if p.UserID == 0 {
+		return p, true
+	}
+	svc := GetSyncService()
+	if svc == nil {
+		return authz.Principal{}, false
+	}
+	global, projects, err := svc.Auth().EffectiveAccess(ctx, p.UserID)
+	if err != nil {
+		return authz.Principal{}, false
+	}
+	if overrideGlobal {
+		p.Role = ParseRole(global)
+	}
+	if len(projects) > 0 {
+		p.Projects = make(map[uint]authz.Role, len(projects))
+		for id, r := range projects {
+			p.Projects[id] = ParseRole(r)
+		}
+	}
+	return p, true
+}
+
 // AuthenticateSession 用 gf_session Cookie 校验服务端会话。
 func AuthenticateSession(ctx context.Context, c *app.RequestContext) (authz.Principal, bool) {
 	token := string(c.Cookie(authRuntime.SessionCookie))
@@ -40,11 +70,11 @@ func AuthenticateSession(ctx context.Context, c *app.RequestContext) (authz.Prin
 	if err != nil {
 		return authz.Principal{}, false
 	}
-	return authz.Principal{
+	return attachAccess(ctx, authz.Principal{
 		UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName,
 		Role: ParseRole(role), Source: "session", SessionID: sess.ID,
 		MustChange: u.MustChangePassword,
-	}, true
+	}, true)
 }
 
 // AuthenticateAPIKey 先认环境变量/进程内 Key（兼容），再认 DB Key。
@@ -66,10 +96,10 @@ func AuthenticateAPIKey(ctx context.Context, c *app.RequestContext) (authz.Princ
 				if u.Status != model.UserStatusActive {
 					return authz.Principal{}, false
 				}
-				return authz.Principal{
+				return attachAccess(ctx, authz.Principal{
 					UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName,
 					Role: ParseRole(string(role)), Source: "env_key",
-				}, true
+				}, false)
 			}
 			return authz.Principal{
 				Username: "api-key:" + keyFingerprint(key),
@@ -86,10 +116,10 @@ func AuthenticateAPIKey(ctx context.Context, c *app.RequestContext) (authz.Princ
 	if err != nil {
 		return authz.Principal{}, false
 	}
-	return authz.Principal{
+	return attachAccess(ctx, authz.Principal{
 		UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName,
 		Role: ParseRole(role), Source: "api_key",
-	}, true
+	}, true)
 }
 
 // AuthenticateOIDC 校验 Bearer JWT，按 (issuer|sub) JIT 建/查用户，
@@ -124,14 +154,10 @@ func AuthenticateOIDC(ctx context.Context, c *app.RequestContext) (authz.Princip
 	if err != nil || u.Status != model.UserStatusActive {
 		return authz.Principal{}, false
 	}
-	effective, err := svc.Auth().EffectiveRole(ctx, u.ID)
-	if err != nil {
-		return authz.Principal{}, false
-	}
-	return authz.Principal{
+	return attachAccess(ctx, authz.Principal{
 		UserID: u.ID, Username: u.Username, DisplayName: u.DisplayName,
-		Role: ParseRole(effective), Source: "oidc",
-	}, true
+		Role: ParseRole(role), Source: "oidc",
+	}, true)
 }
 
 // EnforceCSRF 双提交校验（仅会话来源调用）；失败已写 403 与审计。

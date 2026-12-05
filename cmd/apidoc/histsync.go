@@ -485,6 +485,7 @@ func historySyncSchemas() map[string]any {
 	return map[string]any{
 		// ---------- 请求体 ----------
 		"HistoryChannelInput": schObj(map[string]any{
+			"project_id":      schInt64(),
 			"name":            schStr(),
 			"source_repo_key": schStr(),
 			"target_repo_key": schStr(),

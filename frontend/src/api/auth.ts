@@ -47,6 +47,8 @@ export interface AuthUser {
   source: string
   must_change_password: boolean
   capabilities: string[]
+  /** 项目级角色（E2）：项目 ID → 角色。全局 admin 不在此列也可写所有项目。 */
+  projects?: Record<string, 'admin' | 'operator' | 'readonly'>
 }
 
 export interface LoginResult extends AuthUser {

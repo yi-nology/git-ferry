@@ -10,6 +10,7 @@ import (
 	"github.com/yi-nology/git-ferry/biz/model/webhook"
 	"github.com/yi-nology/git-ferry/internal/converter"
 	"github.com/yi-nology/git-ferry/internal/corebridge"
+	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 )
 
@@ -60,11 +61,24 @@ func RuleCreate(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, "name and repoKey are required")
 		return
 	}
+	projectID, ok := projectIDForRepo(ctx, c, req.RepoKey)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "webhook-rule", req.Name) {
+		return
+	}
 
 	taskKeys := stringx.SplitCSVNonEmpty(req.SyncTaskKeys)
+	// 规则关联的任务若是别的项目，必须对该项目也有写权限，
+	// 否则 A 的规则可以借 webhook 触发 B 的任务。
+	if !requireTaskKeysWrite(ctx, c, taskKeys) {
+		return
+	}
 
 	r, err := GetSyncService().CreateRule(ctx, &corebridge.CreateRuleRequest{
-		Name: req.Name, RepoKey: req.RepoKey, EventType: req.EventType,
+		ProjectID: projectID,
+		Name:      req.Name, RepoKey: req.RepoKey, EventType: req.EventType,
 		BranchPattern: req.BranchPattern, Action: req.Action,
 		// 指针透传:nil=用默认值,显式 false/0=调用方的明确意图。
 		TaskKeys: taskKeys, MinInterval: int32PtrToInt(req.MinInterval),
@@ -88,8 +102,18 @@ func RuleUpdate(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, "id is required")
 		return
 	}
+	projectID, ok := projectIDForRule(ctx, c, uint(req.ID))
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "webhook-rule", strconv.FormatUint(uint64(req.ID), 10)) {
+		return
+	}
 
 	taskKeys := stringx.SplitCSVNonEmpty(req.SyncTaskKeys)
+	if !requireTaskKeysWrite(ctx, c, taskKeys) {
+		return
+	}
 
 	r, err := GetSyncService().UpdateRule(ctx, &corebridge.UpdateRuleRequest{
 		ID: uint(req.ID), Name: req.Name, EventType: req.EventType,
@@ -116,6 +140,13 @@ func RuleDelete(ctx context.Context, c *app.RequestContext) {
 	}
 	if req.ID <= 0 {
 		response.BadRequest(c, "id is required")
+		return
+	}
+	projectID, ok := projectIDForRule(ctx, c, uint(req.ID))
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "webhook-rule", strconv.FormatUint(uint64(req.ID), 10)) {
 		return
 	}
 	if err := GetSyncService().DeleteRule(ctx, uint(req.ID)); err != nil {
@@ -156,6 +187,13 @@ func RetryEvent(ctx context.Context, c *app.RequestContext) {
 	}
 	if req.ID <= 0 {
 		response.BadRequest(c, "id is required")
+		return
+	}
+	projectID, ok := projectIDForEvent(ctx, c, uint(req.ID))
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "webhook-event", strconv.FormatUint(uint64(req.ID), 10)) {
 		return
 	}
 	if err := GetSyncService().RetryEvent(ctx, uint(req.ID)); err != nil {

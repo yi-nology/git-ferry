@@ -286,6 +286,100 @@ export interface RunAttempt {
   note?: string
 }
 
+/** 访问复核（E3）：用户 × 全局角色 × 项目角色 × 活跃 Key。 */
+export interface AccessReviewUser {
+  id: number
+  username: string
+  display_name: string
+  status: string
+  source: string
+  global_role: string
+  projects?: Record<string, string>
+  active_api_keys: number
+  last_login_at?: string
+}
+export interface AccessReviewProject {
+  id: number
+  key: string
+  name: string
+  status: string
+}
+export interface AccessReviewGrant {
+  id: number
+  project_id: number
+  subject_type: string
+  subject_id: number
+  role: string
+}
+export interface AccessReviewSummary {
+  users: number
+  active_users: number
+  global_admins: number
+  project_grants: number
+  projects: number
+  active_api_keys: number
+  users_without_explicit_role: number
+}
+export interface AccessReviewReport {
+  generated_at: string
+  total_users: number
+  truncated: boolean
+  summary: AccessReviewSummary
+  users: AccessReviewUser[]
+  projects: AccessReviewProject[]
+  grants: AccessReviewGrant[]
+}
+
+/** 审计统计（E3）：拒绝/失败/安全事件聚合。 */
+export interface AuditCount {
+  key: string
+  count: number
+}
+export interface AuditStatsSummary {
+  total: number
+  denied: number
+  failed: number
+  login_failures: number
+  csrf_denied: number
+  security_events: number
+  distinct_actors: number
+  distinct_deniers: number
+}
+export interface AuditStatsReport {
+  generated_at: string
+  window_days: number
+  since: string
+  actor: string
+  scanned: number
+  total: number
+  truncated: boolean
+  summary: AuditStatsSummary
+  by_action: AuditCount[]
+  by_resource: AuditCount[]
+  by_status: AuditCount[]
+  top_actors: AuditCount[]
+  denied_by_actor: AuditCount[]
+  denied_by_project: AuditCount[]
+  daily_denials: Array<{ date: string; count: number }>
+}
+
+/** 强推审批（E3 职责分离）。 */
+export interface ForcePushApproval {
+  id: string
+  task_key: string
+  branch: string
+  reason?: string
+  requested_by?: string
+  created_at: string
+  approved: boolean
+  approved_by?: string
+  approved_at?: string
+  target_ref?: string
+  consumed_at?: string
+  revoked_at?: string
+  revoked_by?: string
+}
+
 export const opsApi = {
   overview: () => http.get<unknown, OverviewData>('/ops/overview'),
   opsTodo: () => http.get<unknown, OpsTodoData>('/ops/todo'),
@@ -439,6 +533,28 @@ export const opsApi = {
     http.get<unknown, { ok: boolean; checked: number; broken_at?: number; message: string }>('/ops/audit-chain/verify'),
   rbac: () =>
     http.get<unknown, { role: string; user: string; permissions: Record<string, boolean> }>('/ops/rbac'),
+  /** 访问复核报告（E3，仅全局 admin）。 */
+  accessReview: (limit = 500) =>
+    http.get<unknown, AccessReviewReport>('/ops/access-review', { params: { limit } }),
+  /** 审计统计（E3，仅全局 admin）。 */
+  auditStats: (params?: { days?: number; actor?: string; limit?: number }) =>
+    http.get<unknown, AuditStatsReport>('/ops/audit-stats', { params }),
+  /** 审计 CSV 导出（拒绝事件默认 action=authz.deny）。 */
+  exportAuditCSV: (action?: string, limit = 2000): Promise<Blob> =>
+    http.get('/ops/audit-report', { params: { format: 'csv', action, limit }, responseType: 'blob' }),
+
+  /** 强推审批列表。 */
+  forcePushApprovals: () =>
+    http.get<unknown, { items: ForcePushApproval[]; total: number; pending: number }>('/ops/force-push-approvals'),
+  /** 发起强推审批（需全局写角色）。 */
+  requestForcePush: (body: { task_key: string; branch: string; reason?: string; target_ref?: string }) =>
+    http.post<unknown, ForcePushApproval>('/ops/force-push-approvals', body),
+  /** 批准强推（仅全局 admin；申请人自批 403）。 */
+  approveForcePush: (id: string) =>
+    http.post<unknown, { approved: boolean; id: string }>('/ops/force-push-approvals/approve', { id }),
+  /** 撤销/驳回强推放行（仅全局 admin）。 */
+  revokeForcePush: (id: string) =>
+    http.post<unknown, { revoked: boolean; id: string }>('/ops/force-push-approvals/revoke', { id }),
 }
 
 /** DR 演练报告 */

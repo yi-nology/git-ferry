@@ -25,6 +25,13 @@ func addAuthPaths(paths, schemas map[string]any) {
 			"source":               map[string]any{"type": "string"},
 			"must_change_password": map[string]any{"type": "boolean"},
 			"capabilities":         map[string]any{"type": "array", "items": map[string]any{"type": "string"}},
+			"projects": map[string]any{
+				"type":        "object",
+				"description": "项目 ID → 项目级角色（E2）",
+				"additionalProperties": map[string]any{
+					"type": "string", "enum": []string{"admin", "operator", "readonly"},
+				},
+			},
 		},
 	}
 	schemas["AuthLoginResponse"] = map[string]any{

@@ -96,6 +96,9 @@ type Watcher struct {
 	notifier *notify.Notifier
 	hb       *notify.Heartbeat
 	cfg      Config
+	// notifyViaDurable event 模式下渠道通知由具名持久消费者唯一发送,
+	// legacy 快速路径只做指标/心跳/自动补偿(去掉双通知入口)。
+	notifyViaDurable bool
 
 	mu   sync.Mutex
 	seen map[uint]bool
@@ -128,6 +131,9 @@ func New(svc SyncService, n *notify.Notifier, hb *notify.Heartbeat, cfg Config) 
 // Start 启动观察;ctx 取消即停。
 func (w *Watcher) Start(ctx context.Context) {
 	if w.cfg.Mode == ModeEvent {
+		// 渠道通知唯一入口 = 持久消费者(失败可退避重试);legacy 订阅
+		// 只保留指标/心跳/自动补偿,避免同一次运行通知两次。
+		w.notifyViaDurable = true
 		cancel := w.svc.SubscribeRuns(func(ev corebridge.RunEvent) {
 			w.onRunEvent(ctx, &ev)
 		})
@@ -279,17 +285,19 @@ func (w *Watcher) emit(ctx context.Context, run *corebridge.SyncRun) {
 	if run.EndTime != nil {
 		endAt = *run.EndTime
 	}
-	w.notifier.NotifyRun(&notify.RunEvent{
-		TaskKey:   run.TaskKey,
-		TaskName:  w.taskName(ctx, run.TaskKey),
-		RunID:     run.ID,
-		Status:    run.Status,
-		Trigger:   run.TriggerSource,
-		Error:     run.ErrorMessage,
-		ErrorType: run.ErrorType,
-		Duration:  time.Duration(run.DurationMs) * time.Millisecond,
-		EndAt:     endAt,
-	})
+	if !w.notifyViaDurable {
+		w.notifier.NotifyRun(&notify.RunEvent{
+			TaskKey:   run.TaskKey,
+			TaskName:  w.taskName(ctx, run.TaskKey),
+			RunID:     run.ID,
+			Status:    run.Status,
+			Trigger:   run.TriggerSource,
+			Error:     run.ErrorMessage,
+			ErrorType: run.ErrorType,
+			Duration:  time.Duration(run.DurationMs) * time.Millisecond,
+			EndAt:     endAt,
+		})
+	}
 
 	if failed {
 		w.maybeAutoRetry(ctx, run)

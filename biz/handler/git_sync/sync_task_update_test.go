@@ -7,17 +7,24 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cloudwego/hertz/pkg/app"
 	hertzserver "github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/ut"
 	"github.com/stretchr/testify/require"
 
 	"github.com/yi-nology/git-ferry/internal/corebridge"
+	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 )
 
-// taskUpdateEngine 只挂任务更新端点。
+// taskUpdateEngine 只挂任务更新端点；前置一个测试管理员主体，
+// 让 E2 项目级写校验走全局 admin 放行路径（本文件验证的是部分更新语义）。
 func taskUpdateEngine() *hertzserver.Hertz {
 	h := hertzserver.Default()
-	h.POST("/api/v1/sync/task/update", TaskUpdate)
+	admin := func(ctx context.Context, c *app.RequestContext) {
+		SetPrincipal(c, authz.Principal{UserID: 1, Username: "test-admin", Role: authz.RoleAdmin, Source: "test"})
+		c.Next(ctx)
+	}
+	h.POST("/api/v1/sync/task/update", admin, TaskUpdate)
 	return h
 }
 

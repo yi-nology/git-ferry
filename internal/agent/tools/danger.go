@@ -97,11 +97,6 @@ func preApproved(ctx context.Context, toolName, argsJSON string) bool {
 }
 
 func (r *Registry) dangerGuard(ctx context.Context, toolName, argsJSON string, exec func(ctx context.Context, argsJSON string) (string, error)) (string, error) {
-	// **预审批放行**:agentloop 审批闸已判 approve(角色/策略在闸时刻已判),
-	// 经引擎 ApproveCall 的 ctx 注入;放行不再走 SetPending 交互确认。
-	if preApproved(ctx, toolName, argsJSON) {
-		return exec(ctx, argsJSON)
-	}
 	// **角色闸门**:危险工具要写角色。
 	//
 	// 之前这些工具只是「因为 MCP 路径不注入会话 scope」才被挡住的 ——
@@ -113,6 +108,28 @@ func (r *Registry) dangerGuard(ctx context.Context, toolName, argsJSON string, e
 			"status": "failed",
 			"error":  "forbidden: 角色 " + string(role) + " 不能执行 " + toolName,
 		}), nil
+	}
+	return r.dangerGuardConfirmed(ctx, toolName, argsJSON, exec)
+}
+
+// dangerGuardProject 项目作用域危险工具入口（E2-P2）。
+//
+// 先按资源 project_id 做 Decide（HTTP 同一套语义），再走确认/预审批链路。
+// 项目 operator（全局 readonly）在这里被放行，而无项目授权者被拒绝 ——
+// 这正是全局 role 闸门做不到、也不该做的那部分。
+func (r *Registry) dangerGuardProject(ctx context.Context, toolName, argsJSON string, projectID uint, exec func(ctx context.Context, argsJSON string) (string, error)) (string, error) {
+	if err := r.requireProjectWrite(ctx, toolName, projectID); err != nil {
+		return marshalJSON(map[string]any{"status": "failed", "error": err.Error()}), nil
+	}
+	return r.dangerGuardConfirmed(ctx, toolName, argsJSON, exec)
+}
+
+// dangerGuardConfirmed 预审批 → 权限策略 → 会话确认。
+func (r *Registry) dangerGuardConfirmed(ctx context.Context, toolName, argsJSON string, exec func(ctx context.Context, argsJSON string) (string, error)) (string, error) {
+	// **预审批放行**:agentloop 审批闸已判 approve(角色/策略在闸时刻已判),
+	// 经引擎 ApproveCall 的 ctx 注入;放行不再走 SetPending 交互确认。
+	if preApproved(ctx, toolName, argsJSON) {
+		return exec(ctx, argsJSON)
 	}
 	if act, denied := r.guardByPolicy(ctx, toolName); act == ActionDenied {
 		return denied, nil
@@ -147,7 +164,11 @@ type runTaskInput struct {
 }
 
 func (r *Registry) runTask(ctx context.Context, in runTaskInput) (string, error) {
-	return r.dangerGuard(ctx, "run_task", marshalJSON(in), func(ctx context.Context, args string) (string, error) {
+	projectID, err := r.taskProjectID(ctx, in.TaskKey)
+	if err != nil {
+		return errJSON("解析任务项目归属失败", err), nil
+	}
+	return r.dangerGuardProject(ctx, "run_task", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
 		var in runTaskInput
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败: " + err.Error()}), nil
@@ -164,7 +185,11 @@ type connTestInput struct {
 }
 
 func (r *Registry) testRepoConnection(ctx context.Context, in connTestInput) (string, error) {
-	return r.dangerGuard(ctx, "test_repo_connection", marshalJSON(in), func(ctx context.Context, args string) (string, error) {
+	projectID, err := r.repoProjectID(ctx, in.Key)
+	if err != nil {
+		return errJSON("解析仓库项目归属失败", err), nil
+	}
+	return r.dangerGuardProject(ctx, "test_repo_connection", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
 		var in connTestInput
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"connected": false, "error": "参数解析失败: " + err.Error()}), nil

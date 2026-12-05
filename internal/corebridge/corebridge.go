@@ -71,6 +71,27 @@ type (
 	UserFilter      = repository.UserFilter
 )
 
+// ===== E2 项目作用域类型 =====
+
+type (
+	Project            = model.Project
+	Group              = model.Group
+	GroupMember        = model.GroupMember
+	ProjectService     = coreservice.ProjectService
+	CreateProjectInput = coreservice.CreateProjectInput
+	UpdateProjectInput = coreservice.UpdateProjectInput
+	GroupInput         = coreservice.GroupInput
+)
+
+// DefaultProjectID 新建资源未指定项目时的默认归属。
+const DefaultProjectID = model.DefaultProjectID
+
+// 项目状态（归档后冻结写操作）。
+const (
+	ProjectStatusActive   = model.ProjectStatusActive
+	ProjectStatusArchived = model.ProjectStatusArchived
+)
+
 func GeneratePassword() (string, error) { return coreservice.GeneratePassword() }
 
 const StatusSuccess = model.StatusSuccess

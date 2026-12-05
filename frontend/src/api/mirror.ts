@@ -18,6 +18,8 @@ export interface MirrorChannel {
   name: string
   mode: 'publish' | 'backup'
   repoKey: string
+  /** 项目归属（E2） */
+  projectId?: number
   module?: string
   targets?: MirrorTarget[]
   createdAt?: string
@@ -36,6 +38,8 @@ export interface CreateMirrorChannelInput {
   name: string
   mode: string
   repoKey: string
+  /** 项目归属（E2）；0/未传=默认项目 */
+  project_id?: number
   targets: MirrorTargetInput[]
 }
 

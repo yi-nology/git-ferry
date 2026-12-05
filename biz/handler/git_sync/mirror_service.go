@@ -12,6 +12,7 @@ import (
 	"github.com/oekit/pkg/convert"
 	"github.com/yi-nology/git-ferry/internal/converter"
 	"github.com/yi-nology/git-ferry/internal/corebridge"
+	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 )
 
@@ -102,7 +103,15 @@ func MirrorChannelCreate(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, err.Error())
 		return
 	}
+	projectID, ok := ensureProject(ctx, c, req.ProjectID)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", req.Name) {
+		return
+	}
 	ch, err := GetSyncService().Mirror().CreateMirrorChannel(ctx, corebridge.CreateMirrorChannelInput{
+		ProjectID:  projectID,
 		Name:       req.Name,
 		Mode:       req.Mode,
 		RepoKey:    req.RepoKey,
@@ -134,6 +143,13 @@ func MirrorChannelDelete(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
+	projectID, ok := projectIDForMirrorChannel(c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
+		return
+	}
 	if err := GetSyncService().Mirror().DeleteMirrorChannel(c.Query("confirm"), id); err != nil {
 		response.BadRequest(c, err.Error())
 		return
@@ -146,6 +162,13 @@ func MirrorChannelDelete(ctx context.Context, c *app.RequestContext) {
 func MirrorTargetUpdate(ctx context.Context, c *app.RequestContext) {
 	id, ok := mirrorID(c)
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForMirrorTarget(c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req mirrormodel.UpdateMirrorTargetReq
@@ -177,6 +200,13 @@ func MirrorTargetDelete(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
+	projectID, ok := projectIDForMirrorTarget(c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
+		return
+	}
 	if err := GetSyncService().Mirror().DeleteMirrorTarget(id); err != nil {
 		response.InternalError(c, err.Error())
 		return
@@ -187,6 +217,13 @@ func MirrorTargetDelete(ctx context.Context, c *app.RequestContext) {
 func MirrorTargetTest(ctx context.Context, c *app.RequestContext) {
 	id, ok := mirrorID(c)
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForMirrorTarget(c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().Mirror().TestMirrorTarget(ctx, id); err != nil {
@@ -236,6 +273,13 @@ func MirrorPreview(ctx context.Context, c *app.RequestContext) {
 func MirrorRunCreate(ctx context.Context, c *app.RequestContext) {
 	id, ok := mirrorID(c)
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForMirrorChannel(c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req mirrormodel.MirrorRunReq
@@ -299,6 +343,13 @@ func MirrorRunGet(ctx context.Context, c *app.RequestContext) {
 func MirrorVerify(ctx context.Context, c *app.RequestContext) {
 	id, ok := mirrorID(c)
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForMirrorChannel(c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req mirrormodel.MirrorVerifyReq

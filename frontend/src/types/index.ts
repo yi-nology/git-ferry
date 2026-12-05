@@ -10,12 +10,15 @@ export interface Repo {
   default_branch: string
   status: string
   created_at: string
+  /** 项目归属（E2） */
+  project_id?: number
 }
 
 export interface SyncTask {
   id: number
   key: string
   name: string
+  project_id?: number
   source_repo_key: string
   source_branch: string
   target_repo_key: string
@@ -87,6 +90,7 @@ export interface WebhookEvent {
 export interface CreateRepoRequest {
   name: string
   remote_url: string
+  project_id?: number
 }
 
 export interface UpdateRepoRequest {
@@ -96,6 +100,7 @@ export interface UpdateRepoRequest {
 
 export interface CreateTaskRequest {
   name: string
+  project_id?: number
   source_repo_key: string
   source_branch?: string
   target_repo_key: string

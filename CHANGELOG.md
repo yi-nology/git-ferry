@@ -2,6 +2,52 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [Unreleased]
+
+### Added
+
+- **企业化 E2-P1/P2：项目作用域与授权**（依赖 core 下一版本，migration v21）
+  - `authz.Principal.Projects` + 单点 `Decide(global, projects, action, projectID)`；
+    会话/OIDC/DB API Key 认证时加载有效项目角色，登录与 `/auth/me` 下发。
+  - 任务/仓库、镜像通道/目标、历史通道/目标/执行/裁决/回滚、Webhook 规则/事件重试
+    均按资源 `project_id` 鉴权；拒绝写落 `authz.deny` 审计（actor/project/action）。
+  - 项目作用域路由新增 `ProjectWriteGuard` 粗筛（全局写角色或任意项目角色），
+    精确判定在 handler；历史回滚要求项目 `manage`。
+  - 跨项目引用校验：任务目标仓库、历史通道目标仓库、Webhook 规则关联任务
+    属于其他项目时，调用方必须对该项目也有写权限。
+  - 项目归档写冻结：`RequireProject`/`ensureProject`/MCP-AI 工具在写操作前检查
+    项目状态，`archived` 一律 403（全局 admin 也需先恢复项目）。
+  - `POST /api/v1/projects/{id}/move`：资源搬迁（task/repo/mirror_channel/
+    history_channel/webhook_rule），源与目标都要求 `manage`；core 更新条件带
+    `project_id=source` 防越权猜测。
+  - MCP/AI 工具层（run/retry/rebuild/histsync sync/override/凭据轮换/仓库连通性）
+    在确认与预审批之前走同一 `Decide`。
+  - 任务/仓库列表支持 `project_id` 过滤；镜像通道列表跟随顶栏项目切换器。
+  - 新端点：`/api/v1/projects`、`/api/v1/projects/{id}/grants`、
+    `/api/v1/groups`、`/api/v1/directory/users`；OpenAPI 同步。
+  - 前端：顶栏项目切换器、任务/仓库/镜像项目过滤、创建表单项目选择、
+    「项目与授权」页面（项目/用户组/成员/授权）。
+
+- **企业化 E3：审批职责分离与访问复核**（依赖 core 下一版本，migration v22）
+  - 强推审批记录申请人（`requested_by`）；申请人自行批准返回 `403`
+    （core `ErrForcePushSelfApproval`）；执行器自动请求记为 `system:executor`。
+  - 新端点 `GET /api/v1/ops/access-review`（仅全局 admin，只读）：
+    用户 × 全局角色 × 项目角色 × 活跃 API Key × 最后登录，附项目/授权清单；
+    `limit` 默认 500、最大 2000，超出由 `truncated` 标记。
+  - 新端点 `GET /api/v1/ops/audit-stats`（仅全局 admin，只读）：
+    时间窗/actor 内聚合拒绝、失败、登录失败、CSRF 拒绝，按动作/资源/actor/
+    项目/日期下钻；扫描上限默认 5000、最大 10000，超出 `truncated`。
+  - OpenAPI 增加 `AccessReviewResponse` / `AuditStatsResponse` 与项目/授权/搬迁契约。
+  - 前端：运维中心新增「访问复核」页签（汇总指标 + 用户访问面 + 项目/授权清单，
+    支持用户上限与截断提示）、「安全审计」页签（时间窗/actor 过滤、下钻表、
+    拒绝 CSV 导出）与「强推审批」页签（待审/已放行/已用掉/已撤销过滤，
+    手工申请、批准/撤销；申请人自批按钮禁用并提示职责分离）。
+
+### Compatibility
+
+- 存量任务/仓库迁移后归入 `default`；全局 admin/operator 仍可写所有项目。
+- 升级顺序：先 core（E2 migration v21），再本壳。
+
 ## [v3.17.0] - 2026-12-05
 
 ### Added

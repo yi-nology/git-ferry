@@ -89,6 +89,25 @@ func WriteGuard() app.HandlerFunc {
 	}
 }
 
+// ProjectWriteGuard 项目作用域写路由的**粗筛**（E2-P2）。
+//
+// 全局写角色直接放行；全局 readonly 但持有任意项目角色也放行 ——
+// 具体项目是否可写由 handler 的 RequireProject 判定（资源 project_id 只有
+// 加载后才能知道）。既挡住「完全无写权限的只读用户」在路由层，
+// 又不误伤「全局 readonly + 项目 operator」。
+func ProjectWriteGuard() app.HandlerFunc {
+	return func(ctx context.Context, c *app.RequestContext) {
+		p := PrincipalFromRequest(c)
+		if p.CanWrite() || len(p.Projects) > 0 {
+			c.Next(ctx)
+			return
+		}
+		response.Biz(c, response.NewBizError(consts.StatusForbidden,
+			"forbidden: 需要写角色或项目角色"))
+		c.Abort()
+	}
+}
+
 // AdminGuard 治理/危险操作 RBAC 中间件。
 func AdminGuard() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {

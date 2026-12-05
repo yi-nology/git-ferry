@@ -11,6 +11,14 @@
         <a-input v-model:value="form.name" placeholder="如:agentkit GitHub 开源镜像" />
       </a-form-item>
 
+      <a-form-item label="所属项目">
+        <a-select v-model:value="form.projectId" placeholder="默认项目" style="width: 100%">
+          <a-select-option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
+            {{ p.name }}
+          </a-select-option>
+        </a-select>
+      </a-form-item>
+
       <a-form-item label="通道模式" required>
         <a-radio-group v-model:value="form.mode" :disabled="modeFixed">
           <a-radio-button value="publish">🚀 开源公开发布</a-radio-button>
@@ -101,6 +109,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { message } from 'ant-design-vue'
 import { PlusOutlined } from '@ant-design/icons-vue'
 import { useReposQuery } from '@/composables/useRepos'
+import { useProjectStore } from '@/stores/project'
 import {
   useCreateMirrorChannelMutation,
 } from '@/composables/useMirror'
@@ -120,11 +129,21 @@ const defaultTarget = () => ({
 
 const form = reactive({
   name: '',
+  projectId: 0 as number,
   mode: 'publish',
   repoKey: '' as string,
   targets: [defaultTarget()],
 })
+const projectStore = useProjectStore()
 const modeFixed = ref(false)
+
+// 新建时默认落到顶栏当前项目（0=默认项目）。
+watch(
+  () => props.open,
+  (open) => {
+    if (open && !form.projectId) form.projectId = projectStore.currentId
+  },
+)
 
 const { data: reposData } = useReposQuery()
 const repoOptions = computed(() =>
@@ -167,6 +186,7 @@ async function submit() {
       name: form.name.trim(),
       mode: form.mode,
       repoKey: form.repoKey,
+      ...(form.projectId ? { project_id: form.projectId } : {}),
       targets: form.targets.map((t) => ({ ...t })),
     })
     emit('created', ch)

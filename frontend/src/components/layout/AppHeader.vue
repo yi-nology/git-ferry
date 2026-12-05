@@ -17,6 +17,20 @@
     </div>
 
     <div class="header-right">
+      <a-select
+        v-if="projectStore.loaded && projectStore.projects.length"
+        :value="projectStore.currentId"
+        size="small"
+        class="project-switcher"
+        :loading="projectStore.loading"
+        @change="onProjectChange"
+      >
+        <template #prefix><FolderOutlined /></template>
+        <a-select-option :value="0">全部项目</a-select-option>
+        <a-select-option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
+          {{ p.name }}
+        </a-select-option>
+      </a-select>
       <a-tooltip v-if="showAI" title="AI 运维助手">
         <a-button type="text" class="icon-btn" @click="toggleAssistant">
           <RobotOutlined />
@@ -76,8 +90,10 @@ import {
   ClockCircleOutlined,
   KeyOutlined,
   TeamOutlined,
+  FolderOutlined,
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/stores/auth'
+import { useProjectStore } from '@/stores/project'
 import { useAIChat } from '@/composables/useAIChat'
 
 defineProps<{ collapsed: boolean }>()
@@ -86,11 +102,17 @@ defineEmits<{ (e: 'toggle'): void }>()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const projectStore = useProjectStore()
 const ai = useAIChat()
 // 探测一次 AI 可用性,未启用则顶栏不展示入口
 onMounted(() => {
   if (ai.enabled.value === null) void ai.loadStatus()
+  if (!projectStore.loaded) void projectStore.fetchProjects()
 })
+
+function onProjectChange(value: number) {
+  projectStore.select(value)
+}
 
 // 仅在 AI 启用时露出入口(false / 探测中均隐藏)
 const showAI = computed(() => ai.enabled.value === true)
@@ -200,6 +222,11 @@ async function handleLogout() {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.project-switcher {
+  min-width: 150px;
+  margin-right: 8px;
 }
 
 .icon-btn {

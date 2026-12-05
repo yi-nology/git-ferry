@@ -4,8 +4,10 @@ import (
 	"context"
 
 	"github.com/cloudwego/hertz/pkg/app"
+	"github.com/oekit/pkg/errors"
 
 	strutil "github.com/yi-nology/git-ferry-core/pkg/strutil"
+	coreservice "github.com/yi-nology/git-ferry-core/service"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 )
 
@@ -51,7 +53,7 @@ func RequestForcePushApproval(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	item, err := svc.ForcePushApprovals().Request(req.TaskKey, req.Branch, req.Reason, req.TargetRef)
+	item, err := svc.ForcePushApprovals().Request(req.TaskKey, req.Branch, req.Reason, req.TargetRef, actorName(c))
 	if err != nil {
 		response.InternalError(c, err.Error())
 		return
@@ -79,6 +81,11 @@ func ApproveForcePush(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	found, err := svc.ForcePushApprovals().Approve(req.ID, actorName(c))
+	if errors.Is(err, coreservice.ErrForcePushSelfApproval) {
+		response.Biz(c, response.NewBizError(403,
+			"forbidden: 申请人不能批准自己的强推申请（职责分离）"))
+		return
+	}
 	if err != nil {
 		response.InternalError(c, err.Error())
 		return
@@ -91,8 +98,14 @@ func ApproveForcePush(ctx context.Context, c *app.RequestContext) {
 	response.Success(c, map[string]any{"approved": true, "id": req.ID})
 }
 
-// actorName 从请求头推断操作者（API Key 只保留前 8 位做展示）。
+// actorName 从已认证主体取操作者；无主体时回退旧行为。
+//
+// 审计/职责分离必须用真实身份：只保留 API Key 前 8 位无法判断
+// 「申请人是否就是批准人」—— 用 principal 的 显示名@用户名 才有意义。
 func actorName(c *app.RequestContext) string {
+	if p := PrincipalFromRequest(c); p.Actor() != "" {
+		return p.Actor()
+	}
 	if v := string(c.GetHeader("X-API-Key")); v != "" {
 		return "apikey:" + strutil.SanitizePathToken(v[:min(8, len(v))])
 	}

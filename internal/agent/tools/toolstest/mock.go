@@ -25,6 +25,11 @@ type Mock struct {
 	RunTotal int64
 	// HistoryErr 注入历史查询失败。
 	HistoryErr error
+	// HistoryChannels / HistoryTargets 供项目作用域鉴权测试解析归属。
+	HistoryChannels []*corebridge.HistoryChannelDTO
+	HistoryTargets  []*coremodel.HistoryTarget
+	// ArchivedProjects 标记归档项目（写冻结测试）。
+	ArchivedProjects map[uint]bool
 
 	Platforms []*corebridge.Platform
 	Rules     []*corebridge.WebhookRule
@@ -209,6 +214,35 @@ func (m *Mock) BackupDir() string { return m.BackupDirPath }
 // ListHistoryChannels 返回假的历史同步通道列表。
 func (m *Mock) ListHistoryChannels(_ context.Context, _, _ int) ([]*corebridge.HistoryChannelDTO, int64, error) {
 	return []*corebridge.HistoryChannelDTO{}, 0, nil
+}
+
+// GetHistoryChannel 优先返回配置的通道，否则返回项目为 0（默认项目）的假通道。
+func (m *Mock) GetHistoryChannel(_ context.Context, id uint) (*corebridge.HistoryChannelDTO, error) {
+	for _, ch := range m.HistoryChannels {
+		if ch.ID == id {
+			return ch, nil
+		}
+	}
+	return &corebridge.HistoryChannelDTO{ID: id}, nil
+}
+
+// GetHistoryTarget 优先返回配置的目标，否则返回 ChannelID=0 的假目标。
+func (m *Mock) GetHistoryTarget(_ context.Context, id uint) (*coremodel.HistoryTarget, error) {
+	for _, t := range m.HistoryTargets {
+		if t.ID == id {
+			return t, nil
+		}
+	}
+	return &coremodel.HistoryTarget{ID: id}, nil
+}
+
+// GetProject 返回配置的项目状态（默认 active）。
+func (m *Mock) GetProject(_ context.Context, id uint) (*corebridge.Project, error) {
+	status := coremodel.ProjectStatusActive
+	if m.ArchivedProjects[id] {
+		status = coremodel.ProjectStatusArchived
+	}
+	return &corebridge.Project{ID: id, Status: status}, nil
 }
 
 // HistoryPlan 返回假的按通道计划。

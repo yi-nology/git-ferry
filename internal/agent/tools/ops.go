@@ -162,7 +162,11 @@ type retryRunInput struct {
 }
 
 func (r *Registry) retrySyncRun(ctx context.Context, in retryRunInput) (string, error) {
-	return r.dangerGuard(ctx, "retry_sync_run", marshalJSON(in), func(ctx context.Context, args string) (string, error) {
+	projectID, err := r.taskProjectID(ctx, in.TaskKey)
+	if err != nil {
+		return errJSON("解析任务项目归属失败", err), nil
+	}
+	return r.dangerGuardProject(ctx, "retry_sync_run", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
 		var in retryRunInput
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败: " + err.Error()}), nil

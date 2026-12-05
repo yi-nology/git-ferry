@@ -260,7 +260,11 @@ type rebuildInput struct {
 
 // rebuildIn 危险:清 workdir 全量重拉(壳层 /ops/rebuild 同语义)。
 func (r *Registry) rebuildIn(ctx context.Context, in rebuildInput) (string, error) {
-	return r.dangerGuard(ctx, "rebuild_task", marshalJSON(in), func(ctx context.Context, args string) (string, error) {
+	projectID, err := r.taskProjectID(ctx, in.TaskKey)
+	if err != nil {
+		return errJSON("解析任务项目归属失败", err), nil
+	}
+	return r.dangerGuardProject(ctx, "rebuild_task", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
 		var in rebuildInput
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败"}), nil

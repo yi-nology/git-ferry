@@ -247,12 +247,82 @@
         },
         "type": "object"
       },
+      "AccessReviewResponse": {
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grants": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "properties": {
+              "active_api_keys": {
+                "type": "integer"
+              },
+              "active_users": {
+                "type": "integer"
+              },
+              "global_admins": {
+                "type": "integer"
+              },
+              "project_grants": {
+                "type": "integer"
+              },
+              "projects": {
+                "type": "integer"
+              },
+              "users": {
+                "type": "integer"
+              },
+              "users_without_explicit_role": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "total_users": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "users": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ApplyTemplateReq": {
         "properties": {
           "dry_run": {
             "type": "boolean"
           },
           "template_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AuditCount": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "key": {
             "type": "string"
           }
         },
@@ -275,6 +345,112 @@
           },
           "start_date": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AuditStatsResponse": {
+        "properties": {
+          "actor": {
+            "type": "string"
+          },
+          "by_action": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "by_resource": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "by_status": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "daily_denials": {
+            "items": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "date": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "denied_by_actor": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "denied_by_project": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "scanned": {
+            "type": "integer"
+          },
+          "since": {
+            "type": "string"
+          },
+          "summary": {
+            "properties": {
+              "csrf_denied": {
+                "type": "integer"
+              },
+              "denied": {
+                "type": "integer"
+              },
+              "distinct_actors": {
+                "type": "integer"
+              },
+              "distinct_deniers": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              },
+              "login_failures": {
+                "type": "integer"
+              },
+              "security_events": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "top_actors": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "window_days": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -469,6 +645,18 @@
           },
           "must_change_password": {
             "type": "boolean"
+          },
+          "projects": {
+            "additionalProperties": {
+              "enum": [
+                "admin",
+                "operator",
+                "readonly"
+              ],
+              "type": "string"
+            },
+            "description": "项目 ID → 项目级角色（E2）",
+            "type": "object"
           },
           "role": {
             "enum": [
@@ -1143,6 +1331,34 @@
         },
         "type": "object"
       },
+      "DirectoryUser": {
+        "properties": {
+          "display_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DirectoryUserList": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryUser"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "DrillReport": {
         "properties": {
           "bundle_name": {
@@ -1324,6 +1540,84 @@
         },
         "type": "object"
       },
+      "Group": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GroupList": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/Group"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GroupMemberList": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/AuthUser"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "GroupMemberRequest": {
+        "properties": {
+          "user_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id"
+        ],
+        "type": "object"
+      },
+      "GroupRequest": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
       "HealthScoreReq": {
         "properties": {
           "limit": {
@@ -1436,6 +1730,10 @@
               "$ref": "#/components/schemas/HistoryPathRule"
             },
             "type": "array"
+          },
+          "project_id": {
+            "format": "int64",
+            "type": "integer"
           },
           "scrub_rules": {
             "items": {
@@ -2923,6 +3221,10 @@
           "name": {
             "type": "string"
           },
+          "project_id": {
+            "format": "int64",
+            "type": "integer"
+          },
           "repoKey": {
             "type": "string"
           },
@@ -3267,6 +3569,50 @@
         },
         "type": "object"
       },
+      "MoveResourceRequest": {
+        "properties": {
+          "identifier": {
+            "description": "task/repo 用 key；通道/规则用数字 ID",
+            "type": "string"
+          },
+          "resource_type": {
+            "enum": [
+              "task",
+              "repo",
+              "mirror_channel",
+              "history_channel",
+              "webhook_rule"
+            ],
+            "type": "string"
+          },
+          "target_project_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resource_type",
+          "identifier",
+          "target_project_id"
+        ],
+        "type": "object"
+      },
+      "MoveResourceResponse": {
+        "properties": {
+          "identifier": {
+            "type": "string"
+          },
+          "resource_type": {
+            "type": "string"
+          },
+          "source_project_id": {
+            "type": "integer"
+          },
+          "target_project_id": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "OperationLogInfo": {
         "properties": {
           "action": {
@@ -3572,6 +3918,163 @@
       "PreviewTemplateReq": {
         "properties": {
           "template_id": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Project": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "integer"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "archived"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectCreateRequest": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "key": {
+            "description": "[a-z0-9][a-z0-9-]{1,62}，default 保留",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "ProjectGrant": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "created_by": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "project_id": {
+            "type": "integer"
+          },
+          "role": {
+            "enum": [
+              "admin",
+              "operator",
+              "readonly"
+            ],
+            "type": "string"
+          },
+          "subject_id": {
+            "type": "integer"
+          },
+          "subject_type": {
+            "enum": [
+              "user",
+              "group"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectGrantList": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectGrant"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectGrantRequest": {
+        "properties": {
+          "role": {
+            "enum": [
+              "admin",
+              "operator",
+              "readonly"
+            ],
+            "type": "string"
+          },
+          "subject_id": {
+            "type": "integer"
+          },
+          "subject_type": {
+            "enum": [
+              "user",
+              "group"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "subject_type",
+          "subject_id",
+          "role"
+        ],
+        "type": "object"
+      },
+      "ProjectList": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ProjectUpdateRequest": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "archived"
+            ],
             "type": "string"
           }
         },
@@ -4960,6 +5463,240 @@
         "summary": "吊销我的会话",
         "tags": [
           "Auth"
+        ]
+      }
+    },
+    "/api/v1/directory/users": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DirectoryUserList"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "可授权用户目录",
+        "tags": [
+          "Users"
+        ]
+      }
+    },
+    "/api/v1/groups": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupList"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "用户组列表",
+        "tags": [
+          "Groups"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Group"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "新建用户组（全局管理员）",
+        "tags": [
+          "Groups"
+        ]
+      }
+    },
+    "/api/v1/groups/{id}/delete": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "删除用户组（全局管理员）",
+        "tags": [
+          "Groups"
+        ]
+      }
+    },
+    "/api/v1/groups/{id}/members": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupMemberList"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "组成员",
+        "tags": [
+          "Groups"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "添加组成员（全局管理员）",
+        "tags": [
+          "Groups"
+        ]
+      }
+    },
+    "/api/v1/groups/{id}/members/delete": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupMemberRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "移除组成员（全局管理员）",
+        "tags": [
+          "Groups"
+        ]
+      }
+    },
+    "/api/v1/groups/{id}/update": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Group"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "更新用户组（全局管理员）",
+        "tags": [
+          "Groups"
         ]
       }
     },
@@ -6666,6 +7403,35 @@
         ]
       }
     },
+    "/api/v1/ops/access-review": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessReviewResponse"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "访问复核报告（全局 admin）",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
     "/api/v1/ops/audit-chain/verify": {
       "get": {
         "responses": {
@@ -6687,6 +7453,49 @@
           }
         },
         "summary": "审计导出",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/audit-stats": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditStatsResponse"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "审计统计（拒绝/失败/安全事件，全局 admin）",
         "tags": [
           "Ops"
         ]
@@ -8216,6 +9025,233 @@
         },
         "tags": [
           "Platform"
+        ]
+      }
+    },
+    "/api/v1/projects": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectList"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "项目列表",
+        "tags": [
+          "Projects"
+        ]
+      },
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "新建项目（全局管理员）",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{id}/grants": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectGrantList"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "项目授权列表（项目 admin+）",
+        "tags": [
+          "Projects"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectGrantRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectGrant"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "授予项目角色（项目 admin+）",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{id}/grants/{grantId}/delete": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "grantId",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "撤销项目授权（项目 admin+）",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{id}/move": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveResourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveResourceResponse"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "搬迁项目资源（源/目标均需 manage）",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{id}/update": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "更新/归档项目（全局管理员）",
+        "tags": [
+          "Projects"
         ]
       }
     },

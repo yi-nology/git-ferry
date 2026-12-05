@@ -363,8 +363,9 @@ func matchBranch(pattern, branch string) bool {
 | 会话 Cookie | `gf_session`（HttpOnly）+ `gf_csrf` 双提交；本地账号 Argon2id 登录 |
 | OIDC JWT | `oidc_auth.go`；按 `issuer|sub` JIT 建/查用户，角色以本地绑定为准 |
 | `X-API-Key` | 环境变量主 Key（兼容，映射 bootstrap admin）+ DB Key（归属用户、可过期/吊销） |
-| 角色 | `admin` / `operator` / `readonly`；`role_bindings` 全局绑定（E2 扩项目作用域） |
-| 写操作守卫 | `WriteGuard()`（需写角色）/ `AdminGuard()`（需 admin） |
+| 角色 | 全局 `admin` / `operator` / `readonly`；`role_bindings.project_id>0` 为项目绑定（E2）；同项目多来源取最高 |
+| 项目作用域 | `authz.Decide(global, projects, action, projectID)`：任务/仓库写按资源 `project_id` 判定；拒绝写落 `authz.deny` |
+| 写操作守卫 | `WriteGuard()`（全局写角色）/ `AdminGuard()`（全局 admin）；项目内写由 handler 调 `RequireProject` |
 | 审计 | 操作日志 + 哈希链；新增 `actor_user_id` / `actor_source` / `request_id`（旧链仍可验证） |
 
 ### 7.3 失败语义纪律
