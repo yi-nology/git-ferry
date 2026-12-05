@@ -37,6 +37,9 @@
         <a-tab-pane key="access" tab="访问复核">
           <AccessReviewPanel />
         </a-tab-pane>
+        <a-tab-pane key="audit" tab="安全审计">
+          <AuditStatsPanel />
+        </a-tab-pane>
       </a-tabs>
     </div>
   </div>
@@ -56,6 +59,7 @@ import DistributionPanel from './DistributionPanel.vue'
 import PolicyPanel from './PolicyPanel.vue'
 import GovernancePanel from './GovernancePanel.vue'
 import AccessReviewPanel from './AccessReviewPanel.vue'
+import AuditStatsPanel from './AuditStatsPanel.vue'
 
 defineOptions({ name: 'OpsCenter' })
 

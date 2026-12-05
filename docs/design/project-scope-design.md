@@ -158,4 +158,20 @@ shell：
 - core `TestForcePushStore_SelfApprovalDenied`；审批 JSON 契约含 `requested_by`。
 - 壳层 `TestAccessReview_AdminOnly`：operator `403`、admin `200`，
   报告含 default 项目与 seeded 用户。
+
+### 10.3 审计统计（拒绝 / 失败 / 安全事件）
+
+- `GET /api/v1/ops/audit-stats`（全局 admin 只读）：
+  - 时间窗 `days`（默认 30，最大 365）与 `actor` 收窄；
+  - `summary`：总数、`authz.deny`、失败、登录失败、CSRF 拒绝、安全事件、
+    涉及 actor 数、拒绝主体数；
+  - `by_action` / `by_resource` / `by_status` / `top_actors`；
+  - `denied_by_actor`、`denied_by_project`（从拒绝详情解析 `project_id`）、
+    `daily_denials`；
+  - 分页扫描最多 `limit` 条（默认 5000，最大 10000），超出 `truncated=true`，
+    统计只代表扫描窗口。
+- 运维中心新增「安全审计」页签：时间窗/actor 过滤、汇总指标、下钻表，
+  可导出 `authz.deny` CSV（走既有 `/ops/audit-report?format=csv`）。
+- 已由 `TestAuditStats_AdminOnlyAndAggregation` 覆盖：operator `403`、
+  admin 聚合计数（2 拒绝 / 3 失败 / 1 登录失败 / 项目 7 两次 / 当日两次）。
 - 项目级审计报表待做；前端暂未提供搬迁入口（API/OpenAPI 已就绪）。

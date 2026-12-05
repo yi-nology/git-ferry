@@ -173,6 +173,46 @@ func addProjectPaths(paths, schemas map[string]any) {
 		},
 	}
 
+	schemas["AuditStatsResponse"] = map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"generated_at": map[string]any{"type": "string", "format": "date-time"},
+			"window_days":  map[string]any{"type": "integer"},
+			"since":        map[string]any{"type": "string"},
+			"actor":        map[string]any{"type": "string"},
+			"scanned":      map[string]any{"type": "integer"},
+			"total":        map[string]any{"type": "integer"},
+			"truncated":    map[string]any{"type": "boolean"},
+			"summary": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"total":            map[string]any{"type": "integer"},
+					"denied":           map[string]any{"type": "integer"},
+					"failed":           map[string]any{"type": "integer"},
+					"login_failures":   map[string]any{"type": "integer"},
+					"csrf_denied":      map[string]any{"type": "integer"},
+					"security_events":  map[string]any{"type": "integer"},
+					"distinct_actors":  map[string]any{"type": "integer"},
+					"distinct_deniers": map[string]any{"type": "integer"},
+				},
+			},
+			"by_action":         map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/AuditCount"}},
+			"by_resource":       map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/AuditCount"}},
+			"by_status":         map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/AuditCount"}},
+			"top_actors":        map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/AuditCount"}},
+			"denied_by_actor":   map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/AuditCount"}},
+			"denied_by_project": map[string]any{"type": "array", "items": map[string]any{"$ref": "#/components/schemas/AuditCount"}},
+			"daily_denials":     map[string]any{"type": "array", "items": map[string]any{"type": "object", "properties": map[string]any{"date": map[string]any{"type": "string"}, "count": map[string]any{"type": "integer"}}}},
+		},
+	}
+	schemas["AuditCount"] = map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"key":   map[string]any{"type": "string"},
+			"count": map[string]any{"type": "integer"},
+		},
+	}
+
 	jsonResp := func(ref string) map[string]any {
 		return map[string]any{
 			"200": map[string]any{
@@ -247,4 +287,10 @@ func addProjectPaths(paths, schemas map[string]any) {
 	// E3 访问复核
 	add("get", "/api/v1/ops/access-review", "访问复核报告（全局 admin）", "Ops", "", jsonResp("AccessReviewResponse"),
 		map[string]any{"name": "limit", "in": "query", "schema": map[string]any{"type": "integer"}})
+
+	// E3 审计统计
+	add("get", "/api/v1/ops/audit-stats", "审计统计（拒绝/失败/安全事件，全局 admin）", "Ops", "", jsonResp("AuditStatsResponse"),
+		map[string]any{"name": "days", "in": "query", "schema": map[string]any{"type": "integer"}},
+		map[string]any{"name": "limit", "in": "query", "schema": map[string]any{"type": "integer"}},
+		map[string]any{"name": "actor", "in": "query", "schema": map[string]any{"type": "string"}})
 }

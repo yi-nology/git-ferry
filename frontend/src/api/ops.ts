@@ -330,6 +330,39 @@ export interface AccessReviewReport {
   grants: AccessReviewGrant[]
 }
 
+/** 审计统计（E3）：拒绝/失败/安全事件聚合。 */
+export interface AuditCount {
+  key: string
+  count: number
+}
+export interface AuditStatsSummary {
+  total: number
+  denied: number
+  failed: number
+  login_failures: number
+  csrf_denied: number
+  security_events: number
+  distinct_actors: number
+  distinct_deniers: number
+}
+export interface AuditStatsReport {
+  generated_at: string
+  window_days: number
+  since: string
+  actor: string
+  scanned: number
+  total: number
+  truncated: boolean
+  summary: AuditStatsSummary
+  by_action: AuditCount[]
+  by_resource: AuditCount[]
+  by_status: AuditCount[]
+  top_actors: AuditCount[]
+  denied_by_actor: AuditCount[]
+  denied_by_project: AuditCount[]
+  daily_denials: Array<{ date: string; count: number }>
+}
+
 export const opsApi = {
   overview: () => http.get<unknown, OverviewData>('/ops/overview'),
   opsTodo: () => http.get<unknown, OpsTodoData>('/ops/todo'),
@@ -486,6 +519,12 @@ export const opsApi = {
   /** 访问复核报告（E3，仅全局 admin）。 */
   accessReview: (limit = 500) =>
     http.get<unknown, AccessReviewReport>('/ops/access-review', { params: { limit } }),
+  /** 审计统计（E3，仅全局 admin）。 */
+  auditStats: (params?: { days?: number; actor?: string; limit?: number }) =>
+    http.get<unknown, AuditStatsReport>('/ops/audit-stats', { params }),
+  /** 审计 CSV 导出（拒绝事件默认 action=authz.deny）。 */
+  exportAuditCSV: (action?: string, limit = 2000): Promise<Blob> =>
+    http.get('/ops/audit-report', { params: { format: 'csv', action, limit }, responseType: 'blob' }),
 }
 
 /** DR 演练报告 */

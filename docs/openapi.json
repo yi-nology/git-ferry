@@ -317,6 +317,17 @@
         },
         "type": "object"
       },
+      "AuditCount": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AuditReportReq": {
         "properties": {
           "action": {
@@ -334,6 +345,112 @@
           },
           "start_date": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AuditStatsResponse": {
+        "properties": {
+          "actor": {
+            "type": "string"
+          },
+          "by_action": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "by_resource": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "by_status": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "daily_denials": {
+            "items": {
+              "properties": {
+                "count": {
+                  "type": "integer"
+                },
+                "date": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "denied_by_actor": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "denied_by_project": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "scanned": {
+            "type": "integer"
+          },
+          "since": {
+            "type": "string"
+          },
+          "summary": {
+            "properties": {
+              "csrf_denied": {
+                "type": "integer"
+              },
+              "denied": {
+                "type": "integer"
+              },
+              "distinct_actors": {
+                "type": "integer"
+              },
+              "distinct_deniers": {
+                "type": "integer"
+              },
+              "failed": {
+                "type": "integer"
+              },
+              "login_failures": {
+                "type": "integer"
+              },
+              "security_events": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "top_actors": {
+            "items": {
+              "$ref": "#/components/schemas/AuditCount"
+            },
+            "type": "array"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "window_days": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -7336,6 +7453,49 @@
           }
         },
         "summary": "审计导出",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
+    "/api/v1/ops/audit-stats": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditStatsResponse"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "审计统计（拒绝/失败/安全事件，全局 admin）",
         "tags": [
           "Ops"
         ]
