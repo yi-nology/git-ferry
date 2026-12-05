@@ -16,17 +16,31 @@ import (
 // ===== E2 项目作用域：HTTP 侧决策与项目/组/授权管理 =====
 
 // RequireProject 对指定项目做单点决策；拒绝时写 403 与审计 authz.deny。
-func RequireProject(c *app.RequestContext, action authz.Action, projectID uint, resourceType, resourceKey string) bool {
+//
+// 项目归档（archived）后冻结一切写/治理动作 —— 归档语义是只读留档；
+// 连全局 admin 也不能继续改归档项目里的资源（要改先恢复项目）。
+func RequireProject(ctx context.Context, c *app.RequestContext, action authz.Action, projectID uint, resourceType, resourceKey string) bool {
 	p := PrincipalFromRequest(c)
-	if p.Decide(action, projectID) {
-		return true
+	if !p.Decide(action, projectID) {
+		RecordSecurityEvent(c, "authz.deny", resourceType, resourceKey,
+			fmt.Sprintf("action=%s project_id=%d role=%s", action, projectID, p.Role))
+		response.Biz(c, response.NewBizError(403,
+			fmt.Sprintf("forbidden: %s requires project %d role", action, projectID)))
+		c.Abort()
+		return false
 	}
-	RecordSecurityEvent(c, "authz.deny", resourceType, resourceKey,
-		fmt.Sprintf("action=%s project_id=%d role=%s", action, projectID, p.Role))
-	response.Biz(c, response.NewBizError(403,
-		fmt.Sprintf("forbidden: %s requires project %d role", action, projectID)))
-	c.Abort()
-	return false
+	if action != authz.ActionRead {
+		if proj, err := GetSyncService().GetProject(ctx, projectID); err == nil &&
+			proj != nil && proj.Status == corebridge.ProjectStatusArchived {
+			RecordSecurityEvent(c, "authz.deny", resourceType, resourceKey,
+				fmt.Sprintf("action=%s project_id=%d archived=true", action, projectID))
+			response.Biz(c, response.NewBizError(403,
+				fmt.Sprintf("forbidden: project %d is archived", projectID)))
+			c.Abort()
+			return false
+		}
+	}
+	return true
 }
 
 // RequireGlobalAdmin 仅全局管理员可管理项目/用户组。
@@ -39,7 +53,7 @@ func RequireGlobalAdmin(c *app.RequestContext) bool {
 	return false
 }
 
-// ensureProject 校验项目存在；projectID=0 归一化为默认项目。
+// ensureProject 校验项目存在且未归档；projectID=0 归一化为默认项目。
 func ensureProject(ctx context.Context, c *app.RequestContext, projectID uint) (uint, bool) {
 	if projectID == 0 {
 		return corebridge.DefaultProjectID, true
@@ -49,8 +63,15 @@ func ensureProject(ctx context.Context, c *app.RequestContext, projectID uint) (
 		response.InternalError(c, "service unavailable")
 		return 0, false
 	}
-	if _, err := svc.ProjectAdmin().GetProject(ctx, projectID); err != nil {
+	p, err := svc.ProjectAdmin().GetProject(ctx, projectID)
+	if err != nil {
 		response.BadRequest(c, fmt.Sprintf("project %d not found", projectID))
+		return 0, false
+	}
+	if p.Status == corebridge.ProjectStatusArchived {
+		response.Biz(c, response.NewBizError(403,
+			fmt.Sprintf("forbidden: project %d is archived", projectID)))
+		c.Abort()
 		return 0, false
 	}
 	return projectID, true
@@ -154,7 +175,7 @@ func requireRepoWrite(ctx context.Context, c *app.RequestContext, repoKey, resou
 	if !ok {
 		return false
 	}
-	return RequireProject(c, authz.ActionWrite, projectID, resourceType, resourceKey)
+	return RequireProject(ctx, c, authz.ActionWrite, projectID, resourceType, resourceKey)
 }
 
 // requireHistoryChannelWrite 历史通道写判定：通道项目 + 目标仓库所属项目。
@@ -165,7 +186,7 @@ func requireHistoryChannelWrite(ctx context.Context, c *app.RequestContext, chan
 		return false
 	}
 	key := strconv.FormatUint(uint64(channelID), 10)
-	if !RequireProject(c, authz.ActionWrite, normalizeProjectID(ch.ProjectID), "history-channel", key) {
+	if !RequireProject(ctx, c, authz.ActionWrite, normalizeProjectID(ch.ProjectID), "history-channel", key) {
 		return false
 	}
 	return requireRepoWrite(ctx, c, ch.TargetRepoKey, "history-target-repo", key)
@@ -453,7 +474,7 @@ func ListProjectGrants(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionManage, id, "project", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionManage, id, "project", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	list, err := GetSyncService().ProjectAdmin().ListGrants(ctx, id)
@@ -475,7 +496,7 @@ func SetProjectGrant(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionManage, id, "project", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionManage, id, "project", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req grantRequest
@@ -499,7 +520,7 @@ func DeleteProjectGrant(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionManage, id, "project", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionManage, id, "project", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	gid, err := strconv.ParseUint(c.Param("grantId"), 10, 64)
@@ -514,4 +535,56 @@ func DeleteProjectGrant(ctx context.Context, c *app.RequestContext) {
 	recordAuditDetail(ctx, c, "revoke", "project", strconv.FormatUint(uint64(id), 10),
 		fmt.Sprintf("撤销授权 grant_id=%d", gid), "")
 	response.NoContent(c)
+}
+
+// ===== 资源搬迁 =====
+
+type moveResourceRequest struct {
+	ResourceType    string `json:"resource_type"`
+	Identifier      string `json:"identifier"`
+	TargetProjectID uint   `json:"target_project_id"`
+}
+
+// MoveProjectResource 把 source 项目内资源搬到 target 项目。
+//
+// 要求对**源与目标**都有 manage（全局 admin 天然满足）：搬迁会同时改变
+// 两侧的访问面，只有一侧权限不足以决定。
+func MoveProjectResource(ctx context.Context, c *app.RequestContext) {
+	sourceID, ok := pathID(c)
+	if !ok {
+		return
+	}
+	var req moveResourceRequest
+	if err := c.BindJSON(&req); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	if req.ResourceType == "" || req.Identifier == "" || req.TargetProjectID == 0 {
+		response.BadRequest(c, "resource_type, identifier and target_project_id are required")
+		return
+	}
+	targetID, ok := ensureProject(ctx, c, req.TargetProjectID)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionManage, sourceID, "project",
+		strconv.FormatUint(uint64(sourceID), 10)) {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionManage, targetID, "project",
+		strconv.FormatUint(uint64(targetID), 10)) {
+		return
+	}
+	if err := GetSyncService().ProjectAdmin().MoveResource(ctx,
+		req.ResourceType, req.Identifier, sourceID, targetID); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	recordAuditDetail(ctx, c, "project.resource.move", "project",
+		strconv.FormatUint(uint64(sourceID), 10),
+		fmt.Sprintf("%s %s 搬迁到项目 %d", req.ResourceType, req.Identifier, targetID), "")
+	response.Success(c, map[string]any{
+		"resource_type": req.ResourceType, "identifier": req.Identifier,
+		"source_project_id": sourceID, "target_project_id": targetID,
+	})
 }

@@ -26,19 +26,24 @@ func normalizeProjectID(id uint) uint {
 //
 // 有 Principal（HTTP/MCP/AI 鉴权链注入）时走 Decide；只有 role 的旧链路
 // （CLI）退回全局写角色。两者都拒绝时返回错误。
-func requireProjectWrite(ctx context.Context, tool string, projectID uint) error {
+func (r *Registry) requireProjectWrite(ctx context.Context, tool string, projectID uint) error {
 	pid := normalizeProjectID(projectID)
 	if p, ok := authz.PrincipalFromContext(ctx); ok {
-		if p.Decide(authz.ActionWrite, pid) {
-			return nil
+		if !p.Decide(authz.ActionWrite, pid) {
+			return oekiterrors.New(fmt.Sprintf("forbidden: 角色 %s 不能写项目 %d（%s）", p.Role, pid, tool))
 		}
-		return oekiterrors.New(fmt.Sprintf("forbidden: 角色 %s 不能写项目 %d（%s）", p.Role, pid, tool))
+	} else {
+		role := authz.RoleFromContext(ctx)
+		if !authz.CanWrite(role) {
+			return oekiterrors.New(fmt.Sprintf("forbidden: 角色 %s 不能执行 %s", role, tool))
+		}
 	}
-	role := authz.RoleFromContext(ctx)
-	if authz.CanWrite(role) {
-		return nil
+	// 项目归档后冻结写操作（与 HTTP 的 RequireProject 同一语义）。
+	if proj, err := r.svc.GetProject(ctx, pid); err == nil &&
+		proj != nil && proj.Status == corebridge.ProjectStatusArchived {
+		return oekiterrors.New(fmt.Sprintf("forbidden: 项目 %d 已归档，禁止写操作（%s）", pid, tool))
 	}
-	return oekiterrors.New(fmt.Sprintf("forbidden: 角色 %s 不能执行 %s", role, tool))
+	return nil
 }
 
 // taskProjectID 取任务的项目归属。

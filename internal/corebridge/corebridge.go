@@ -86,6 +86,12 @@ type (
 // DefaultProjectID 新建资源未指定项目时的默认归属。
 const DefaultProjectID = model.DefaultProjectID
 
+// 项目状态（归档后冻结写操作）。
+const (
+	ProjectStatusActive   = model.ProjectStatusActive
+	ProjectStatusArchived = model.ProjectStatusArchived
+)
+
 func GeneratePassword() (string, error) { return coreservice.GeneratePassword() }
 
 const StatusSuccess = model.StatusSuccess

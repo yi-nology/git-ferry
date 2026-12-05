@@ -92,7 +92,7 @@ func RepoCreate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "repo", req.Name) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "repo", req.Name) {
 		return
 	}
 
@@ -138,7 +138,7 @@ func RepoUpdate(ctx context.Context, c *app.RequestContext) {
 		response.FromError(c, err)
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "repo", req.Key) {
+	if !RequireProject(ctx, c, authz.ActionWrite, existing.ProjectID, "repo", req.Key) {
 		return
 	}
 
@@ -168,7 +168,7 @@ func RepoDelete(ctx context.Context, c *app.RequestContext) {
 		response.FromError(c, err)
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "repo", req.Key) {
+	if !RequireProject(ctx, c, authz.ActionWrite, existing.ProjectID, "repo", req.Key) {
 		return
 	}
 
@@ -249,7 +249,7 @@ func BatchRepos(ctx context.Context, c *app.RequestContext) {
 			response.FromError(c, err)
 			return
 		}
-		if !RequireProject(c, authz.ActionWrite, r.ProjectID, "repo", key) {
+		if !RequireProject(ctx, c, authz.ActionWrite, r.ProjectID, "repo", key) {
 			return
 		}
 	}

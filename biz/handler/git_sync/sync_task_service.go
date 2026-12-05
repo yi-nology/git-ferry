@@ -71,7 +71,7 @@ func TaskCreate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "task", req.Name) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "task", req.Name) {
 		return
 	}
 	// 跨项目引用：目标仓库属于别的项目时，必须对该项目也有写权限，
@@ -114,7 +114,7 @@ func TaskUpdate(ctx context.Context, c *app.RequestContext) {
 		response.FromError(c, err)
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
+	if !RequireProject(ctx, c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
 		return
 	}
 
@@ -156,7 +156,7 @@ func TaskDelete(ctx context.Context, c *app.RequestContext) {
 		response.FromError(c, err)
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
+	if !RequireProject(ctx, c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
 		return
 	}
 	if err := GetSyncService().DeleteTask(ctx, req.Key); err != nil {
@@ -182,7 +182,7 @@ func TaskRun(ctx context.Context, c *app.RequestContext) {
 		response.FromError(c, err)
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
+	if !RequireProject(ctx, c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
 		return
 	}
 	// 目标仓库在别的项目时，执行同样需要那个项目的写权限。

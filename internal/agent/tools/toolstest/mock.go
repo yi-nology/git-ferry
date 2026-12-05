@@ -28,6 +28,8 @@ type Mock struct {
 	// HistoryChannels / HistoryTargets 供项目作用域鉴权测试解析归属。
 	HistoryChannels []*corebridge.HistoryChannelDTO
 	HistoryTargets  []*coremodel.HistoryTarget
+	// ArchivedProjects 标记归档项目（写冻结测试）。
+	ArchivedProjects map[uint]bool
 
 	Platforms []*corebridge.Platform
 	Rules     []*corebridge.WebhookRule
@@ -232,6 +234,15 @@ func (m *Mock) GetHistoryTarget(_ context.Context, id uint) (*coremodel.HistoryT
 		}
 	}
 	return &coremodel.HistoryTarget{ID: id}, nil
+}
+
+// GetProject 返回配置的项目状态（默认 active）。
+func (m *Mock) GetProject(_ context.Context, id uint) (*corebridge.Project, error) {
+	status := coremodel.ProjectStatusActive
+	if m.ArchivedProjects[id] {
+		status = coremodel.ProjectStatusArchived
+	}
+	return &corebridge.Project{ID: id, Status: status}, nil
 }
 
 // HistoryPlan 返回假的按通道计划。

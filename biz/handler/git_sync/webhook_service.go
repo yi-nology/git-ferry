@@ -65,7 +65,7 @@ func RuleCreate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "webhook-rule", req.Name) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "webhook-rule", req.Name) {
 		return
 	}
 
@@ -106,7 +106,7 @@ func RuleUpdate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "webhook-rule", strconv.FormatUint(uint64(req.ID), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "webhook-rule", strconv.FormatUint(uint64(req.ID), 10)) {
 		return
 	}
 
@@ -146,7 +146,7 @@ func RuleDelete(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "webhook-rule", strconv.FormatUint(uint64(req.ID), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "webhook-rule", strconv.FormatUint(uint64(req.ID), 10)) {
 		return
 	}
 	if err := GetSyncService().DeleteRule(ctx, uint(req.ID)); err != nil {
@@ -193,7 +193,7 @@ func RetryEvent(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "webhook-event", strconv.FormatUint(uint64(req.ID), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "webhook-event", strconv.FormatUint(uint64(req.ID), 10)) {
 		return
 	}
 	if err := GetSyncService().RetryEvent(ctx, uint(req.ID)); err != nil {

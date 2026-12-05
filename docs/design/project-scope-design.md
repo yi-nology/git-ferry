@@ -120,5 +120,10 @@ shell：
 
 ## 9. 后续
 
-- 资源搬迁 API、项目归档后的写冻结、项目级审计报表。
-- 前端镜像通道已接入项目选择与顶栏过滤；历史同步/Webhook 无独立前端页面，CLI 直接使用项目参数。
+- 项目归档写冻结：已实现。`RequireProject` 在写/治理前检查项目状态，
+  `archived` 一律 403（连全局 admin 也要先恢复项目）；MCP/AI 工具同步检查。
+  创建资源时 `ensureProject` 同样拒绝归档项目。
+- 资源搬迁：已实现 `POST /api/v1/projects/{id}/move`，源/目标都要 `manage`；
+  core `MoveResource` 以 `project_id=source` 作为更新条件，防越权猜测 key。
+  支持 task / repo / mirror_channel / history_channel / webhook_rule。
+- 项目级审计报表待做；前端暂未提供搬迁入口（API/OpenAPI 已就绪）。

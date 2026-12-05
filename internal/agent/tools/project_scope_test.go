@@ -106,3 +106,17 @@ func TestDangerTool_GlobalReadonlyStillDenied(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "forbidden")
 }
+
+// TestDangerTool_ArchivedProjectFreezesWrites：归档项目冻结写操作。
+func TestDangerTool_ArchivedProjectFreezesWrites(t *testing.T) {
+	m := toolstest.NewMock()
+	m.Tasks = []*corebridge.SyncTask{{Key: "t", ProjectID: 2}}
+	m.ArchivedProjects = map[uint]bool{2: true}
+	reg := NewRegistry(m)
+	ctx := projectOperatorCtx(map[uint]authz.Role{2: authz.RoleOperator})
+
+	out, err := reg.ByName("run_task").InvokableRun(ctx, `{"task_key":"t"}`)
+	require.NoError(t, err)
+	assert.Contains(t, out, "forbidden")
+	assert.Contains(t, out, "归档")
+}

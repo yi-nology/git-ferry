@@ -126,6 +126,29 @@ func addProjectPaths(paths, schemas map[string]any) {
 		},
 	}
 
+	schemas["MoveResourceRequest"] = map[string]any{
+		"type":     "object",
+		"required": []string{"resource_type", "identifier", "target_project_id"},
+		"properties": map[string]any{
+			"resource_type": map[string]any{
+				"type": "string",
+				"enum": []string{"task", "repo", "mirror_channel", "history_channel", "webhook_rule"},
+			},
+			"identifier":        map[string]any{"type": "string", "description": "task/repo 用 key；通道/规则用数字 ID"},
+			"target_project_id": map[string]any{"type": "integer"},
+		},
+	}
+
+	schemas["MoveResourceResponse"] = map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"resource_type":     map[string]any{"type": "string"},
+			"identifier":        map[string]any{"type": "string"},
+			"source_project_id": map[string]any{"type": "integer"},
+			"target_project_id": map[string]any{"type": "integer"},
+		},
+	}
+
 	jsonResp := func(ref string) map[string]any {
 		return map[string]any{
 			"200": map[string]any{
@@ -182,6 +205,7 @@ func addProjectPaths(paths, schemas map[string]any) {
 	add("get", "/api/v1/projects/{id}/grants", "项目授权列表（项目 admin+）", "Projects", "", jsonResp("ProjectGrantList"), pathID("id"))
 	add("post", "/api/v1/projects/{id}/grants", "授予项目角色（项目 admin+）", "Projects", "ProjectGrantRequest", createdResp("ProjectGrant"), pathID("id"))
 	add("post", "/api/v1/projects/{id}/grants/{grantId}/delete", "撤销项目授权（项目 admin+）", "Projects", "", noContentResp, pathID("id"), pathID("grantId"))
+	add("post", "/api/v1/projects/{id}/move", "搬迁项目资源（源/目标均需 manage）", "Projects", "MoveResourceRequest", jsonResp("MoveResourceResponse"), pathID("id"))
 
 	// 用户组
 	add("get", "/api/v1/groups", "用户组列表", "Groups", "", jsonResp("GroupList"))

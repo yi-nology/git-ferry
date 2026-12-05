@@ -46,6 +46,8 @@ type SyncService interface {
 	// GetHistoryChannel / GetHistoryTarget 供项目作用域鉴权解析资源归属。
 	GetHistoryChannel(ctx context.Context, id uint) (*corebridge.HistoryChannelDTO, error)
 	GetHistoryTarget(ctx context.Context, id uint) (*coremodel.HistoryTarget, error)
+	// GetProject 供项目归档写冻结检查。
+	GetProject(ctx context.Context, id uint) (*corebridge.Project, error)
 	HistoryPlan(ctx context.Context, channelID uint) (*corebridge.HistoryPlanDTO, error)
 	HistoryResolve(ctx context.Context, channelID uint) (*corebridge.HistoryPlanDTO, error)
 	ListHistoryRuns(ctx context.Context, channelID uint, offset, limit int) ([]*corebridge.HistoryRunDTO, int64, error)

@@ -35,6 +35,7 @@ func projectTestEngine(principals map[string]authz.Principal) *hertzserver.Hertz
 	}
 	h.POST("/api/v1/sync/task/create", inject, TaskCreate)
 	h.POST("/api/v1/sync/task/update", inject, TaskUpdate)
+	h.POST("/api/v1/projects/:id/move", inject, MoveProjectResource)
 	return h
 }
 
@@ -154,8 +155,38 @@ func TestProjectIsolation_TaskWrite(t *testing.T) {
 		fmt.Sprintf(`{"name":"cross-%d","source_repo_key":"s","target_repo_key":%q,"project_id":%d}`, suffix, repoB.Key, teamA.ID))
 	require.Equal(t, http.StatusForbidden, code, "env=%v", env)
 
+	// 资源搬迁：源/目标都要 manage。A 的 operator 不是项目 admin，先被拒。
+	code, env = doJSON(t, h, "/api/v1/sync/task/create", "admin",
+		fmt.Sprintf(`{"name":"move-me-%d","source_repo_key":"s","target_repo_key":%q,"project_id":%d}`, suffix, repoA.Key, teamA.ID))
+	require.Equal(t, http.StatusCreated, code, "env=%v", env)
+	moveTask, ok := env["data"].(map[string]any)["task"].(map[string]any)
+	require.True(t, ok, "env=%v", env)
+	moveKey, _ := moveTask["key"].(string)
+	code, env = doJSON(t, h, fmt.Sprintf("/api/v1/projects/%d/move", teamA.ID), "alice",
+		fmt.Sprintf(`{"resource_type":"task","identifier":%q,"target_project_id":%d}`, moveKey, teamB.ID))
+	require.Equal(t, http.StatusForbidden, code, "env=%v", env)
+	// 全局 admin 两边都 manage，可以搬；搬完 B 的 operator 可改。
+	code, env = doJSON(t, h, fmt.Sprintf("/api/v1/projects/%d/move", teamA.ID), "admin",
+		fmt.Sprintf(`{"resource_type":"task","identifier":%q,"target_project_id":%d}`, moveKey, teamB.ID))
+	require.Equal(t, http.StatusOK, code, "env=%v", env)
+	code, env = doJSON(t, h, "/api/v1/sync/task/update", "bob",
+		fmt.Sprintf(`{"key":%q,"name":"moved-renamed"}`, moveKey))
+	require.Equal(t, http.StatusOK, code, "env=%v", env)
+
 	// 不存在的项目：创建直接拒绝（避免落一条无归属的孤儿资源）。
 	code, env = doJSON(t, h, "/api/v1/sync/task/create", "admin",
 		fmt.Sprintf(`{"name":"orphan-%d","source_repo_key":"s","target_repo_key":%q,"project_id":%d}`, suffix, repoB.Key, teamB.ID+99999))
 	require.Equal(t, http.StatusBadRequest, code, "env=%v", env)
+
+	// 项目归档后冻结写操作：连全局 admin 也不能改归档项目里的任务。
+	archived := model.ProjectStatusArchived
+	_, err = svc.ProjectAdmin().UpdateProject(ctx, teamA.ID, corebridge.UpdateProjectInput{Status: &archived})
+	require.NoError(t, err)
+	code, env = doJSON(t, h, "/api/v1/sync/task/update", "admin",
+		fmt.Sprintf(`{"key":%q,"name":"after-archive"}`, keyA))
+	require.Equal(t, http.StatusForbidden, code, "env=%v", env)
+	require.Contains(t, fmt.Sprint(env["message"]), "archived")
+	code, env = doJSON(t, h, "/api/v1/sync/task/create", "admin",
+		fmt.Sprintf(`{"name":"archived-create-%d","source_repo_key":"s","target_repo_key":%q,"project_id":%d}`, suffix, repoA.Key, teamA.ID))
+	require.Equal(t, http.StatusForbidden, code, "env=%v", env)
 }

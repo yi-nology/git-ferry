@@ -107,7 +107,7 @@ func MirrorChannelCreate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "mirror", req.Name) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", req.Name) {
 		return
 	}
 	ch, err := GetSyncService().Mirror().CreateMirrorChannel(ctx, corebridge.CreateMirrorChannelInput{
@@ -147,7 +147,7 @@ func MirrorChannelDelete(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().Mirror().DeleteMirrorChannel(c.Query("confirm"), id); err != nil {
@@ -168,7 +168,7 @@ func MirrorTargetUpdate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req mirrormodel.UpdateMirrorTargetReq
@@ -204,7 +204,7 @@ func MirrorTargetDelete(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().Mirror().DeleteMirrorTarget(id); err != nil {
@@ -223,7 +223,7 @@ func MirrorTargetTest(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().Mirror().TestMirrorTarget(ctx, id); err != nil {
@@ -279,7 +279,7 @@ func MirrorRunCreate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req mirrormodel.MirrorRunReq
@@ -349,7 +349,7 @@ func MirrorVerify(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "mirror", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req mirrormodel.MirrorVerifyReq

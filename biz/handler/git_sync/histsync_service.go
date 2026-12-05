@@ -73,7 +73,7 @@ func HistoryChannelCreate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", req.Name) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-channel", req.Name) {
 		return
 	}
 	// 跨项目目标：目标仓库属于别的项目时，必须对该项目也有写权限。
@@ -154,7 +154,7 @@ func HistoryChannelUpdate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req corebridge.HistoryChannelInput
@@ -188,7 +188,7 @@ func HistoryChannelDelete(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().DeleteHistoryChannel(ctx, id); err != nil {
@@ -226,7 +226,7 @@ func HistoryTargetCreate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req corebridge.HistoryTargetInput
@@ -258,7 +258,7 @@ func HistoryTargetUpdate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req corebridge.HistoryTargetInput
@@ -293,7 +293,7 @@ func HistoryTargetDelete(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().DeleteHistoryTarget(ctx, id); err != nil {
@@ -485,7 +485,7 @@ func HistoryRunRollback(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionManage, projectID, "history-run", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionManage, projectID, "history-run", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req historyRollbackReq
@@ -553,7 +553,7 @@ func HistoryOverrideSet(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req corebridge.HistoryOverrideInput
@@ -590,7 +590,7 @@ func HistoryOverrideDelete(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-override", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-override", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().DeleteHistoryOverride(ctx, id); err != nil {
@@ -658,7 +658,7 @@ func HistoryTargetRotate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
-	if !RequireProject(c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req historyCredentialReq

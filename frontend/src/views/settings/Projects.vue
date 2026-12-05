@@ -55,15 +55,13 @@
               <div class="grant-title">项目授权 · {{ selectedProject.name }}</div>
               <div class="muted">用户直授与用户组授权取最高角色；全局管理员不受项目限制。</div>
             </div>
-            <a-button
-              v-if="auth.canManageProject(selectedProject.id)"
-              type="primary"
-              size="small"
-              @click="openGrantCreate"
-            >
-              <template #icon><PlusOutlined /></template>
-              添加授权
-            </a-button>
+            <a-space v-if="auth.canManageProject(selectedProject.id)">
+              <a-button size="small" @click="openMove">搬迁资源</a-button>
+              <a-button type="primary" size="small" @click="openGrantCreate">
+                <template #icon><PlusOutlined /></template>
+                添加授权
+              </a-button>
+            </a-space>
           </div>
           <a-table
             :data-source="grants"
@@ -183,6 +181,38 @@
             <a-select-option value="admin">admin — 可写 + 可管理项目授权</a-select-option>
             <a-select-option value="operator">operator — 可写</a-select-option>
             <a-select-option value="readonly">readonly — 只读</a-select-option>
+          </a-select>
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <!-- 资源搬迁 -->
+    <a-modal v-model:open="moveModal" title="搬迁资源" @ok="moveResource" ok-text="搬迁" cancel-text="取消">
+      <a-form layout="vertical">
+        <a-form-item label="源项目">
+          <a-input :value="selectedProject?.name" disabled />
+        </a-form-item>
+        <a-form-item label="资源类型" required>
+          <a-select v-model:value="moveForm.resource_type" style="width: 100%">
+            <a-select-option value="task">同步任务（key）</a-select-option>
+            <a-select-option value="repo">仓库（key）</a-select-option>
+            <a-select-option value="mirror_channel">镜像通道（数字 ID）</a-select-option>
+            <a-select-option value="history_channel">历史通道（数字 ID）</a-select-option>
+            <a-select-option value="webhook_rule">Webhook 规则（数字 ID）</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="资源标识" required>
+          <a-input v-model:value="moveForm.identifier" placeholder="task/repo 填 key；通道/规则填数字 ID" />
+        </a-form-item>
+        <a-form-item label="目标项目" required>
+          <a-select v-model:value="moveForm.target_project_id" placeholder="选择目标项目" style="width: 100%">
+            <a-select-option
+              v-for="p in projects.filter((x) => x.id !== selectedProject?.id && x.status === 'active')"
+              :key="p.id"
+              :value="p.id"
+            >
+              {{ p.name }}
+            </a-select-option>
           </a-select>
         </a-form-item>
       </a-form>
@@ -413,6 +443,40 @@ async function removeGrant(record: Grant) {
     await selectProject(selectedProject.value)
   } catch (e) {
     notifyError(e, '撤销授权失败')
+  }
+}
+
+// --- 资源搬迁 ---
+const moveModal = ref(false)
+const moveForm = reactive<{ resource_type: string; identifier: string; target_project_id: number | undefined }>({
+  resource_type: 'task',
+  identifier: '',
+  target_project_id: undefined,
+})
+
+function openMove() {
+  Object.assign(moveForm, { resource_type: 'task', identifier: '', target_project_id: undefined })
+  moveModal.value = true
+}
+
+async function moveResource() {
+  if (!selectedProject.value) return
+  if (!moveForm.identifier || !moveForm.target_project_id) {
+    notifyWarning('请填写资源标识并选择目标项目')
+    return
+  }
+  try {
+    await projectApi.moveResource(selectedProject.value.id, {
+      resource_type: moveForm.resource_type,
+      identifier: moveForm.identifier.trim(),
+      target_project_id: moveForm.target_project_id,
+    })
+    notifySuccess('资源已搬迁')
+    moveModal.value = false
+    await load()
+    await selectProject(selectedProject.value)
+  } catch (e) {
+    notifyError(e, '搬迁失败')
   }
 }
 

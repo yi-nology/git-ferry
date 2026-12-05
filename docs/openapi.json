@@ -3393,6 +3393,50 @@
         },
         "type": "object"
       },
+      "MoveResourceRequest": {
+        "properties": {
+          "identifier": {
+            "description": "task/repo 用 key；通道/规则用数字 ID",
+            "type": "string"
+          },
+          "resource_type": {
+            "enum": [
+              "task",
+              "repo",
+              "mirror_channel",
+              "history_channel",
+              "webhook_rule"
+            ],
+            "type": "string"
+          },
+          "target_project_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "resource_type",
+          "identifier",
+          "target_project_id"
+        ],
+        "type": "object"
+      },
+      "MoveResourceResponse": {
+        "properties": {
+          "identifier": {
+            "type": "string"
+          },
+          "resource_type": {
+            "type": "string"
+          },
+          "source_project_id": {
+            "type": "integer"
+          },
+          "target_project_id": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "OperationLogInfo": {
         "properties": {
           "action": {
@@ -8878,6 +8922,46 @@
           }
         },
         "summary": "撤销项目授权（项目 admin+）",
+        "tags": [
+          "Projects"
+        ]
+      }
+    },
+    "/api/v1/projects/{id}/move": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveResourceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveResourceResponse"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "搬迁项目资源（源/目标均需 manage）",
         "tags": [
           "Projects"
         ]

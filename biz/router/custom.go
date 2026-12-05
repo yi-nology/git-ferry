@@ -76,6 +76,7 @@ func CustomizedRegister(r *server.Hertz) {
 	projectsAPI.GET("/:id/grants", git_sync.ListProjectGrants)
 	projectsAPI.POST("/:id/grants", git_sync.SetProjectGrant)
 	projectsAPI.POST("/:id/grants/:grantId/delete", git_sync.DeleteProjectGrant)
+	projectsAPI.POST("/:id/move", git_sync.MoveProjectResource)
 
 	groupsAPI := r.Group("/api/v1/groups",
 		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())

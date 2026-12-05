@@ -15,6 +15,11 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
     精确判定在 handler；历史回滚要求项目 `manage`。
   - 跨项目引用校验：任务目标仓库、历史通道目标仓库、Webhook 规则关联任务
     属于其他项目时，调用方必须对该项目也有写权限。
+  - 项目归档写冻结：`RequireProject`/`ensureProject`/MCP-AI 工具在写操作前检查
+    项目状态，`archived` 一律 403（全局 admin 也需先恢复项目）。
+  - `POST /api/v1/projects/{id}/move`：资源搬迁（task/repo/mirror_channel/
+    history_channel/webhook_rule），源与目标都要求 `manage`；core 更新条件带
+    `project_id=source` 防越权猜测。
   - MCP/AI 工具层（run/retry/rebuild/histsync sync/override/凭据轮换/仓库连通性）
     在确认与预审批之前走同一 `Decide`。
   - 任务/仓库列表支持 `project_id` 过滤；镜像通道列表跟随顶栏项目切换器。

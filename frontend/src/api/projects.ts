@@ -66,6 +66,11 @@ export const projectApi = {
     http.post<unknown, Grant>(`/projects/${id}/grants`, data),
   deleteGrant: (id: number, grantId: number) =>
     http.post<unknown, null>(`/projects/${id}/grants/${grantId}/delete`),
+  moveResource: (sourceId: number, data: { resource_type: string; identifier: string; target_project_id: number }) =>
+    http.post<unknown, { resource_type: string; identifier: string; source_project_id: number; target_project_id: number }>(
+      `/projects/${sourceId}/move`,
+      data,
+    ),
 }
 
 export const groupApi = {

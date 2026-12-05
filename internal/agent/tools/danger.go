@@ -118,7 +118,7 @@ func (r *Registry) dangerGuard(ctx context.Context, toolName, argsJSON string, e
 // 项目 operator（全局 readonly）在这里被放行，而无项目授权者被拒绝 ——
 // 这正是全局 role 闸门做不到、也不该做的那部分。
 func (r *Registry) dangerGuardProject(ctx context.Context, toolName, argsJSON string, projectID uint, exec func(ctx context.Context, argsJSON string) (string, error)) (string, error) {
-	if err := requireProjectWrite(ctx, toolName, projectID); err != nil {
+	if err := r.requireProjectWrite(ctx, toolName, projectID); err != nil {
 		return marshalJSON(map[string]any{"status": "failed", "error": err.Error()}), nil
 	}
 	return r.dangerGuardConfirmed(ctx, toolName, argsJSON, exec)
