@@ -28,6 +28,14 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
   - 前端：顶栏项目切换器、任务/仓库/镜像项目过滤、创建表单项目选择、
     「项目与授权」页面（项目/用户组/成员/授权）。
 
+- **企业化 E3：审批职责分离与访问复核**（依赖 core 下一版本，migration v22）
+  - 强推审批记录申请人（`requested_by`）；申请人自行批准返回 `403`
+    （core `ErrForcePushSelfApproval`）；执行器自动请求记为 `system:executor`。
+  - 新端点 `GET /api/v1/ops/access-review`（仅全局 admin，只读）：
+    用户 × 全局角色 × 项目角色 × 活跃 API Key × 最后登录，附项目/授权清单；
+    `limit` 默认 500、最大 2000，超出由 `truncated` 标记。
+  - OpenAPI 增加 `AccessReviewResponse` 与项目/授权/搬迁契约。
+
 ### Compatibility
 
 - 存量任务/仓库迁移后归入 `default`；全局 admin/operator 仍可写所有项目。

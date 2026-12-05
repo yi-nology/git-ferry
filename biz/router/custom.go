@@ -140,6 +140,8 @@ func CustomizedRegister(r *server.Hertz) {
 	ops.GET("/audit-report", git_sync.AuditReport)
 	ops.GET("/audit-chain/verify", git_sync.VerifyAuditChain)
 	ops.GET("/rbac", git_sync.GetRBAC)
+	// E3 访问复核（季度 review）：仅全局 admin，只读。
+	ops.GET("/access-review", git_sync.AdminGuard(), git_sync.AccessReview)
 	ops.GET("/templates", git_sync.ListTemplates)
 	ops.POST("/templates", git_sync.WriteGuard(), git_sync.CreateTemplate)
 	ops.POST("/templates/delete", git_sync.WriteGuard(), git_sync.DeleteTemplate)

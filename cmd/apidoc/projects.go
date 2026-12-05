@@ -149,6 +149,30 @@ func addProjectPaths(paths, schemas map[string]any) {
 		},
 	}
 
+	schemas["AccessReviewResponse"] = map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"generated_at": map[string]any{"type": "string", "format": "date-time"},
+			"total_users":  map[string]any{"type": "integer"},
+			"truncated":    map[string]any{"type": "boolean"},
+			"summary": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"users":                       map[string]any{"type": "integer"},
+					"active_users":                map[string]any{"type": "integer"},
+					"global_admins":               map[string]any{"type": "integer"},
+					"project_grants":              map[string]any{"type": "integer"},
+					"projects":                    map[string]any{"type": "integer"},
+					"active_api_keys":             map[string]any{"type": "integer"},
+					"users_without_explicit_role": map[string]any{"type": "integer"},
+				},
+			},
+			"users":    map[string]any{"type": "array", "items": map[string]any{"type": "object"}},
+			"projects": map[string]any{"type": "array", "items": map[string]any{"type": "object"}},
+			"grants":   map[string]any{"type": "array", "items": map[string]any{"type": "object"}},
+		},
+	}
+
 	jsonResp := func(ref string) map[string]any {
 		return map[string]any{
 			"200": map[string]any{
@@ -219,4 +243,8 @@ func addProjectPaths(paths, schemas map[string]any) {
 	// 用户目录（任意已认证用户；项目 admin 选授权主体用）
 	add("get", "/api/v1/directory/users", "可授权用户目录", "Users", "", jsonResp("DirectoryUserList"),
 		map[string]any{"name": "search", "in": "query", "schema": map[string]any{"type": "string"}})
+
+	// E3 访问复核
+	add("get", "/api/v1/ops/access-review", "访问复核报告（全局 admin）", "Ops", "", jsonResp("AccessReviewResponse"),
+		map[string]any{"name": "limit", "in": "query", "schema": map[string]any{"type": "integer"}})
 }

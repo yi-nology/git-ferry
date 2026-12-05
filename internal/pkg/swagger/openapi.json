@@ -247,6 +247,65 @@
         },
         "type": "object"
       },
+      "AccessReviewResponse": {
+        "properties": {
+          "generated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "grants": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "properties": {
+              "active_api_keys": {
+                "type": "integer"
+              },
+              "active_users": {
+                "type": "integer"
+              },
+              "global_admins": {
+                "type": "integer"
+              },
+              "project_grants": {
+                "type": "integer"
+              },
+              "projects": {
+                "type": "integer"
+              },
+              "users": {
+                "type": "integer"
+              },
+              "users_without_explicit_role": {
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "total_users": {
+            "type": "integer"
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "users": {
+            "items": {
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "ApplyTemplateReq": {
         "properties": {
           "dry_run": {
@@ -7224,6 +7283,35 @@
         "summary": "更新推送目标",
         "tags": [
           "Mirror"
+        ]
+      }
+    },
+    "/api/v1/ops/access-review": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessReviewResponse"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "summary": "访问复核报告（全局 admin）",
+        "tags": [
+          "Ops"
         ]
       }
     },

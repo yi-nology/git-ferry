@@ -1,6 +1,6 @@
 # 项目作用域与授权（企业化 E2-P1/P2）
 
-> 状态：**E2-P1 + E2-P2 已实现（工作树，待发版）**（2026-12-05）。前置：`identity-and-access-design.md`（E1 已发布 core v0.68.0 / 壳 v3.17.0）。
+> 状态：**E2-P1 + E2-P2 + E3（审批职责分离 / 访问复核）已实现（工作树，待发版）**（2026-12-06）。前置：`identity-and-access-design.md`（E1 已发布 core v0.68.0 / 壳 v3.17.0）。
 > 范围：项目边界 + 用户组/授权 + 任务/仓库/镜像/历史/Webhook 写操作以及 MCP/AI 工具的同源 `Decide`。资源搬迁、项目归档写冻结等在后续补。
 
 ## 1. 目标
@@ -126,4 +126,36 @@ shell：
 - 资源搬迁：已实现 `POST /api/v1/projects/{id}/move`，源/目标都要 `manage`；
   core `MoveResource` 以 `project_id=source` 作为更新条件，防越权猜测 key。
   支持 task / repo / mirror_channel / history_channel / webhook_rule。
+
+## 10. E3 实现（职责分离与访问复核）
+
+### 10.1 强推审批：申请人 ≠ 批准人
+
+- core `force_push_approvals` 新增 `requested_by`（migration v22）；审批请求写入
+  审批人身份之前先落申请人，批准时校验二者不同。`Approve` 返回
+  `ErrForcePushSelfApproval`，壳层映射为 `403`。
+- 壳层 `RequestForcePushApproval` 传入 `Principal.Actor()`（会话/OIDC/API Key
+  的真实身份）；执行器自动请求记为 `system:executor`，不会与人工批准冲突。
+- 幂等语义保留：已批准的重复批准直接返回成功；自助批准在幂等短路之后判定，
+  不会被重复调用绕过。
+- 审批历史列表/详情下发 `requested_by`，便于审计回答「谁申请、谁批准」。
+
+### 10.2 访问复核（access review）
+
+- `GET /api/v1/ops/access-review`（全局 admin 只读）输出：
+  - `generated_at` / `total_users` / `truncated`；
+  - `summary`：用户数、活跃用户、全局管理员、项目数、项目授权数、活跃 API Key、
+    无显式项目角色的 readonly 用户；
+  - `users[]`：id/username/display_name/status/source/global_role/项目角色映射/
+    活跃 Key 数/最后登录；
+  - `projects[]` 与 `grants[]`：项目状态与授权主体（user/group）。
+- `limit` 默认 500、最大 2000；真实总数仍返回，截断由 `truncated` 标记，
+  避免超大目录下逐用户 `EffectiveAccess` 聚合拖垮请求。
+- 权限：路由层 `AdminGuard` + handler 内 `RequireGlobalAdmin` 双保险；
+  operator/readonly 均 `403`。
+
+已验证：
+- core `TestForcePushStore_SelfApprovalDenied`；审批 JSON 契约含 `requested_by`。
+- 壳层 `TestAccessReview_AdminOnly`：operator `403`、admin `200`，
+  报告含 default 项目与 seeded 用户。
 - 项目级审计报表待做；前端暂未提供搬迁入口（API/OpenAPI 已就绪）。
