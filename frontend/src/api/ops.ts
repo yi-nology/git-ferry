@@ -363,6 +363,23 @@ export interface AuditStatsReport {
   daily_denials: Array<{ date: string; count: number }>
 }
 
+/** 强推审批（E3 职责分离）。 */
+export interface ForcePushApproval {
+  id: string
+  task_key: string
+  branch: string
+  reason?: string
+  requested_by?: string
+  created_at: string
+  approved: boolean
+  approved_by?: string
+  approved_at?: string
+  target_ref?: string
+  consumed_at?: string
+  revoked_at?: string
+  revoked_by?: string
+}
+
 export const opsApi = {
   overview: () => http.get<unknown, OverviewData>('/ops/overview'),
   opsTodo: () => http.get<unknown, OpsTodoData>('/ops/todo'),
@@ -525,6 +542,19 @@ export const opsApi = {
   /** 审计 CSV 导出（拒绝事件默认 action=authz.deny）。 */
   exportAuditCSV: (action?: string, limit = 2000): Promise<Blob> =>
     http.get('/ops/audit-report', { params: { format: 'csv', action, limit }, responseType: 'blob' }),
+
+  /** 强推审批列表。 */
+  forcePushApprovals: () =>
+    http.get<unknown, { items: ForcePushApproval[]; total: number; pending: number }>('/ops/force-push-approvals'),
+  /** 发起强推审批（需全局写角色）。 */
+  requestForcePush: (body: { task_key: string; branch: string; reason?: string; target_ref?: string }) =>
+    http.post<unknown, ForcePushApproval>('/ops/force-push-approvals', body),
+  /** 批准强推（仅全局 admin；申请人自批 403）。 */
+  approveForcePush: (id: string) =>
+    http.post<unknown, { approved: boolean; id: string }>('/ops/force-push-approvals/approve', { id }),
+  /** 撤销/驳回强推放行（仅全局 admin）。 */
+  revokeForcePush: (id: string) =>
+    http.post<unknown, { revoked: boolean; id: string }>('/ops/force-push-approvals/revoke', { id }),
 }
 
 /** DR 演练报告 */

@@ -40,6 +40,9 @@
         <a-tab-pane key="audit" tab="安全审计">
           <AuditStatsPanel />
         </a-tab-pane>
+        <a-tab-pane key="approvals" tab="强推审批">
+          <ForcePushApprovalPanel />
+        </a-tab-pane>
       </a-tabs>
     </div>
   </div>
@@ -60,6 +63,7 @@ import PolicyPanel from './PolicyPanel.vue'
 import GovernancePanel from './GovernancePanel.vue'
 import AccessReviewPanel from './AccessReviewPanel.vue'
 import AuditStatsPanel from './AuditStatsPanel.vue'
+import ForcePushApprovalPanel from './ForcePushApprovalPanel.vue'
 
 defineOptions({ name: 'OpsCenter' })
 
