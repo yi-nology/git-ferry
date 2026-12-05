@@ -15,14 +15,15 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oagentkit/agent v0.17.0
 	github.com/oagentkit/guardx v0.30.0
-	github.com/oekit/authx v0.14.0
-	github.com/oekit/bootstrap v0.7.15
-	github.com/oekit/concurrency v0.40.0
-	github.com/oekit/core v0.18.0
-	github.com/oekit/hertz v0.14.2
-	github.com/oekit/logx v0.12.1
+	github.com/oekit/authx v0.17.0
+	github.com/oekit/bootstrap v0.9.0
+	github.com/oekit/concurrency v0.43.0
+	github.com/oekit/core v0.21.0
+	github.com/oekit/hertz v0.19.0
+	github.com/oekit/hertz/render v0.1.2
+	github.com/oekit/logx v0.14.0
 	github.com/oekit/metrics v0.4.3
-	github.com/oekit/pkg v0.61.5
+	github.com/oekit/pkg v0.68.2
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
@@ -115,11 +116,14 @@ require (
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/next-bin/go-gitee v0.0.0-20260521141902-36ce436eee18 // indirect
 	github.com/nikolalohinski/gonja v1.5.3 // indirect
+	github.com/oekit/core/transport/hertzbridge v0.1.1 // indirect
 	github.com/oekit/gormx v0.15.3 // indirect
-	github.com/oekit/middleware v0.23.0 // indirect
+	github.com/oekit/middleware v0.26.1 // indirect
 	github.com/oekit/redisx v0.16.8 // indirect
-	github.com/oekit/registry v0.8.3 // indirect
-	github.com/oekit/tracing v0.4.9 // indirect
+	github.com/oekit/registry v0.11.1 // indirect
+	github.com/oekit/tracing v0.5.0 // indirect
+	github.com/oekit/tracing/gormotel v0.1.0 // indirect
+	github.com/oekit/tracing/redisotel v0.1.0 // indirect
 	github.com/oklog/ulid/v2 v2.1.2 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
