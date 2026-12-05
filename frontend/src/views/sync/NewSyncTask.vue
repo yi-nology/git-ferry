@@ -28,6 +28,14 @@
               />
             </a-form-item>
 
+            <a-form-item label="所属项目">
+              <a-select v-model:value="form.project_id" placeholder="默认项目" style="width: 100%">
+                <a-select-option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
+                  {{ p.name }}
+                </a-select-option>
+              </a-select>
+            </a-form-item>
+
             <a-form-item label="同步模式" required>
               <a-radio-group v-model:value="form.sync_mode">
                 <a-radio-button value="single">单分支同步</a-radio-button>
@@ -268,6 +276,7 @@ import {
   CheckOutlined,
 } from '@ant-design/icons-vue'
 import { useSyncTaskStore } from '@/stores/syncTask'
+import { useProjectStore } from '@/stores/project'
 import { repoApi } from '@/api'
 import { notifySuccess, notifyError, notifyWarning } from '@/utils/notify'
 import type { Repo } from '@/types'
@@ -275,11 +284,13 @@ import PageHeader from '@/components/common/PageHeader.vue'
 
 const router = useRouter()
 const taskStore = useSyncTaskStore()
+const projectStore = useProjectStore()
 const step = ref(1)
 const submitting = ref(false)
 
 const form = reactive({
   name: '',
+  project_id: projectStore.currentId || 0,
   source_repo_key: '',
   target_repo_key: '',
   sync_mode: 'single',
@@ -434,6 +445,7 @@ async function submit() {
   submitting.value = true
   try {
     const payload = { ...form }
+    if (!payload.project_id) delete (payload as { project_id?: number }).project_id
     await taskStore.createTask(payload)
     notifySuccess('创建任务成功')
     router.push('/sync')

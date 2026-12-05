@@ -19,6 +19,8 @@ type RepoInfo struct {
 	DefaultBranch string `thrift:"defaultBranch,9" form:"default_branch" json:"default_branch" query:"default_branch"`
 	Status        string `thrift:"status,10" form:"status" json:"status" query:"status"`
 	CreatedAt     string `thrift:"createdAt,11" form:"created_at" json:"created_at" query:"created_at"`
+	// ProjectID 项目归属(E2)。
+	ProjectID uint `thrift:"projectId,12" form:"project_id" json:"project_id" query:"project_id"`
 }
 
 func NewRepoInfo() *RepoInfo {
@@ -615,6 +617,8 @@ type ListReposReq struct {
 	Status    string `thrift:"status,5" json:"status" query:"status"`
 	SortBy    string `thrift:"sortBy,6" json:"sort_by" query:"sort_by"`
 	SortOrder string `thrift:"sortOrder,7" json:"sort_order" query:"sort_order"`
+	// ProjectID 项目过滤(E2);0=不过滤。
+	ProjectID uint `thrift:"projectId,8" json:"project_id" query:"project_id"`
 }
 
 func NewListReposReq() *ListReposReq {
@@ -1516,6 +1520,8 @@ func (p *GetRepoResp) String() string {
 }
 
 type CreateRepoReq struct {
+	// ProjectID 项目归属(E2);0=默认项目。
+	ProjectID uint   `thrift:"projectId,3" form:"project_id" json:"project_id" query:"project_id"`
 	Name      string `thrift:"name,1" form:"name" json:"name" query:"name"`
 	RemoteUrl string `thrift:"remoteUrl,2" form:"remote_url" json:"remote_url" query:"remote_url"`
 }

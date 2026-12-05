@@ -2,6 +2,26 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [Unreleased]
+
+### Added
+
+- **企业化 E2-P1：项目作用域与授权**（依赖 core 下一版本，migration v21）
+  - `authz.Principal.Projects` + 单点 `Decide(global, projects, action, projectID)`；
+    会话/OIDC/DB API Key 认证时加载有效项目角色，登录与 `/auth/me` 下发。
+  - 任务创建/更新/删除/触发、仓库创建/更新/删除/批量删除按资源 `project_id` 鉴权；
+    拒绝写落 `authz.deny` 审计（actor/project/action）。
+  - 任务/仓库列表支持 `project_id` 过滤；创建表单支持项目归属（默认 default）。
+  - 新端点：`/api/v1/projects`、`/api/v1/projects/{id}/grants`、
+    `/api/v1/groups`、`/api/v1/directory/users`；OpenAPI 同步。
+  - 前端：顶栏项目切换器、任务/仓库项目过滤、创建表单项目选择、
+    「项目与授权」页面（项目/用户组/成员/授权）。
+
+### Compatibility
+
+- 存量任务/仓库迁移后归入 `default`；全局 admin/operator 仍可写所有项目。
+- 升级顺序：先 core（E2 migration v21），再本壳。
+
 ## [v3.17.0] - 2026-12-05
 
 ### Added

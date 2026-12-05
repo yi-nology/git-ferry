@@ -32,6 +32,8 @@ type authMeDTO struct {
 	Source             string   `json:"source"`
 	MustChangePassword bool     `json:"must_change_password"`
 	Capabilities       []string `json:"capabilities"`
+	// Projects 项目级角色（E2）：项目 ID（十进制字符串）→ 角色。
+	Projects map[string]string `json:"projects,omitempty"`
 }
 
 type loginResponse struct {
@@ -59,12 +61,36 @@ func authMeDTOFromUser(u *model.User, role, source string) authMeDTO {
 	}
 }
 
+func projectRolesDTO(projects map[uint]authz.Role) map[string]string {
+	if len(projects) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(projects))
+	for id, r := range projects {
+		out[strconv.FormatUint(uint64(id), 10)] = string(r)
+	}
+	return out
+}
+
+// projectRoleNamesDTO 把 core 返回的 map[uint]string 转成 JSON 键为字符串的形态。
+func projectRoleNamesDTO(projects map[uint]string) map[string]string {
+	if len(projects) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(projects))
+	for id, r := range projects {
+		out[strconv.FormatUint(uint64(id), 10)] = r
+	}
+	return out
+}
+
 //nolint:gocritic // Principal 是值语义的小对象，拷贝是刻意的（避免 nil）
 func principalDTO(p authz.Principal) authMeDTO {
 	return authMeDTO{
 		ID: p.UserID, Username: p.Username, DisplayName: p.DisplayName,
 		Role: string(p.Role), Source: p.Source, MustChangePassword: p.MustChange,
 		Capabilities: capabilities(string(p.Role)),
+		Projects:     projectRolesDTO(p.Projects),
 	}
 }
 
@@ -146,10 +172,12 @@ func Login(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	setSessionCookies(c, token, csrf, sess.ExpiresAt)
-	role, _ := svc.Auth().EffectiveRole(ctx, u.ID)
+	role, projects, _ := svc.Auth().EffectiveAccess(ctx, u.ID)
 	RecordLoginAudit(c, u.Username, u.ID, "success", "")
+	dto := authMeDTOFromUser(u, role, "session")
+	dto.Projects = projectRoleNamesDTO(projects)
 	response.Success(c, loginResponse{
-		authMeDTO: authMeDTOFromUser(u, role, "session"),
+		authMeDTO: dto,
 		CSRFToken: csrf, ExpiresAt: sess.ExpiresAt,
 	})
 }

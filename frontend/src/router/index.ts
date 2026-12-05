@@ -30,6 +30,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'local-repos/:id', name: 'LocalRepoDetail', component: () => import('@/views/repos/LocalRepoDetail.vue'), meta: { title: '本地仓库' } },
       { path: 'logs/operations', name: 'OperationLogs', component: () => import('@/views/logs/OperationLogs.vue'), meta: { title: '操作日志' } },
       { path: 'settings/platforms', name: 'PlatformSettings', component: () => import('@/views/settings/PlatformSettings.vue'), meta: { title: '平台管理' } },
+      { path: 'settings/projects', name: 'ProjectSettings', component: () => import('@/views/settings/Projects.vue'), meta: { title: '项目与授权' } },
       { path: 'settings/ai', name: 'AISettings', component: () => import('@/views/settings/AISettings.vue'), meta: { title: 'AI 助手配置' } },
       { path: 'settings/dev', name: 'DeveloperHub', component: () => import('@/views/settings/DeveloperHub.vue'), meta: { title: 'CLI / Agent 入口' } },
       { path: 'settings/users', name: 'UserManagement', component: () => import('@/views/settings/Users.vue'), meta: { title: '用户管理', requiresAdmin: true } },

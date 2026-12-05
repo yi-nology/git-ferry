@@ -36,6 +36,8 @@ export interface RepoQueryParams extends PageParams {
   search?: string
   platform?: string
   status?: string
+  /** 项目过滤（E2）；不传=全部 */
+  project_id?: number
 }
 
 export const repoApi = {
@@ -61,6 +63,8 @@ export interface TaskListParams extends PageParams {
   repo_key?: string
   status?: string
   search?: string
+  /** 项目过滤（E2）；不传=全部 */
+  project_id?: number
 }
 
 export const syncTaskApi = {

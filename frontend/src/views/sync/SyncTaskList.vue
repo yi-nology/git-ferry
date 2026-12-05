@@ -62,6 +62,17 @@
           {{ repo.name }}
         </a-select-option>
       </a-select>
+      <a-select
+        v-model:value="filters.project_id"
+        placeholder="全部项目"
+        allow-clear
+        class="filter-select"
+        @change="handleSearch"
+      >
+        <a-select-option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
+          {{ p.name }}
+        </a-select-option>
+      </a-select>
     </div>
 
     <!-- Batch Actions Bar -->
@@ -173,6 +184,20 @@
       <a-form :model="formData" layout="vertical">
         <a-form-item label="任务名称" required>
           <a-input v-model:value="formData.name" placeholder="请输入任务名称，例如: prod-sync" />
+        </a-form-item>
+
+        <a-form-item label="所属项目">
+          <a-select
+            v-model:value="formData.project_id"
+            placeholder="默认项目"
+            :disabled="!!editingKey"
+            style="width: 100%"
+          >
+            <a-select-option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
+              {{ p.name }}
+            </a-select-option>
+          </a-select>
+          <div v-if="editingKey" class="form-tip">项目归属创建后不可变更</div>
         </a-form-item>
 
         <a-row :gutter="16">
@@ -301,6 +326,7 @@ import {
 } from '@ant-design/icons-vue'
 import { useSyncTaskStore } from '@/stores/syncTask'
 import { useRepoStore } from '@/stores/repo'
+import { useProjectStore } from '@/stores/project'
 import type { SyncTask } from '@/types'
 import type { TablePaginationConfig } from 'ant-design-vue'
 import StatusBadge from '@/components/common/StatusBadge.vue'
@@ -315,6 +341,7 @@ const route = useRoute()
 const router = useRouter()
 const taskStore = useSyncTaskStore()
 const repoStore = useRepoStore()
+const projectStore = useProjectStore()
 const dialogVisible = ref(false)
 const dialogTitle = ref('')
 const editingKey = ref('')
@@ -324,7 +351,19 @@ const filters = reactive({
   search: '',
   status: undefined as string | undefined,
   repo_key: undefined as string | undefined,
+  project_id: (projectStore.currentId || undefined) as number | undefined,
 })
+
+// 顶栏切换项目：列表跟随过滤（0=全部项目）。
+watch(
+  () => projectStore.currentId,
+  (id) => {
+    filters.project_id = id || undefined
+    currentPage.value = 1
+    loadTasks()
+    clearSelection()
+  },
+)
 
 // -- Pagination state --
 const currentPage = ref(1)
@@ -402,6 +441,7 @@ function buildParams() {
     ...(filters.search ? { search: filters.search } : {}),
     ...(filters.status ? { status: filters.status } : {}),
     ...(filters.repo_key ? { repo_key: filters.repo_key } : {}),
+    ...(filters.project_id ? { project_id: filters.project_id } : {}),
   }
 }
 
@@ -434,6 +474,7 @@ function handleTableChange(pagination: TablePaginationConfig) {
 // -- Form data --
 const formData = reactive({
   name: '',
+  project_id: 0 as number,
   source_repo_key: '',
   source_branch: 'main',
   target_repo_key: '',
@@ -509,7 +550,8 @@ function openCreate() {
   dialogTitle.value = '创建任务'
   editingKey.value = ''
   Object.assign(formData, {
-    name: '', source_repo_key: '', source_branch: 'main',
+    name: '', project_id: projectStore.currentId || 0,
+    source_repo_key: '', source_branch: 'main',
     target_repo_key: '', target_branch: 'main', sync_mode: 'single',
     cron: '', git_tags: false, git_force: false,
     force_push_policy: 'block',
@@ -524,6 +566,7 @@ function openEdit(task: SyncTask) {
   editingKey.value = task.key
   Object.assign(formData, {
     name: task.name,
+    project_id: task.project_id || 0,
     source_repo_key: task.source_repo_key,
     source_branch: task.source_branch,
     target_repo_key: task.target_repo_key,
@@ -547,9 +590,12 @@ async function handleSubmit() {
   try {
     const payload = { ...formData }
     if (editingKey.value) {
+      // 项目归属不可搬迁：更新请求不携带 project_id。
+      delete (payload as { project_id?: number }).project_id
       await taskStore.updateTask({ key: editingKey.value, ...payload })
       notifySuccess('更新任务成功')
     } else {
+      if (!payload.project_id) delete (payload as { project_id?: number }).project_id
       await taskStore.createTask(payload)
       notifySuccess('创建任务成功')
     }

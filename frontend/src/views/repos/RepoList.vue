@@ -45,6 +45,17 @@
         <a-select-option value="active">正常</a-select-option>
         <a-select-option value="error">异常</a-select-option>
       </a-select>
+      <a-select
+        v-model:value="filters.project_id"
+        placeholder="全部项目"
+        allow-clear
+        class="filter-select"
+        @change="handleSearch"
+      >
+        <a-select-option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
+          {{ p.name }}
+        </a-select-option>
+      </a-select>
       <a-button @click="handleRefresh" :loading="repoStore.loading">
         <template #icon><ReloadOutlined /></template>
         刷新
@@ -227,6 +238,21 @@
             />
           </a-form-item>
 
+          <!-- 所属项目（E2） -->
+          <a-form-item label="所属项目">
+            <a-select
+              v-model:value="formData.project_id"
+              placeholder="默认项目"
+              :disabled="!!editingKey"
+              style="width: 100%"
+            >
+              <a-select-option v-for="p in projectStore.projects" :key="p.id" :value="p.id">
+                {{ p.name }}
+              </a-select-option>
+            </a-select>
+            <div v-if="editingKey" class="form-tip">项目归属创建后不可变更</div>
+          </a-form-item>
+
           <!-- 平台信息展示 -->
           <a-alert type="info" show-icon style="margin-top: 16px;">
             <template #message>
@@ -298,7 +324,7 @@
 <script setup lang="ts">
 defineOptions({ name: 'RepoList' })
 
-import { onMounted, onActivated, ref, shallowRef, reactive, computed, markRaw } from 'vue'
+import { onMounted, onActivated, ref, shallowRef, reactive, computed, markRaw, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   PlusOutlined,
@@ -323,6 +349,7 @@ import StatusBadge from '@/components/common/StatusBadge.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 import { useRepoStore } from '@/stores/repo'
 import { useSyncTaskStore } from '@/stores/syncTask'
+import { useProjectStore } from '@/stores/project'
 import { platformApi } from '@/api/platform'
 import { usePlatformSync } from '@/composables/usePlatformSync'
 import type { Repo } from '@/types'
@@ -346,6 +373,7 @@ interface PlatformConfig {
 const router = useRouter()
 const repoStore = useRepoStore()
 const taskStore = useSyncTaskStore()
+const projectStore = useProjectStore()
 const dialogVisible = ref(false)
 const dialogTitle = ref('')
 const editingKey = ref('')
@@ -364,7 +392,18 @@ const filters = reactive({
   search: '',
   platform: undefined as string | undefined,
   status: undefined as string | undefined,
+  project_id: (projectStore.currentId || undefined) as number | undefined,
 })
+
+// 顶栏切换项目：仓库列表跟随过滤。
+watch(
+  () => projectStore.currentId,
+  (id) => {
+    filters.project_id = id || undefined
+    currentPage.value = 1
+    loadRepos()
+  },
+)
 
 // 从后端加载已配置的平台(平台管理页与数据库同源)
 const configuredPlatforms = ref<PlatformConfig[]>([])
@@ -401,6 +440,7 @@ async function loadConfiguredPlatforms() {
 
 const formData = reactive({
   platform_id: '',
+  project_id: 0 as number,
   name: '',
   remote_url: '',
   skip_tls_verify: false,
@@ -527,6 +567,7 @@ function buildParams() {
     ...(filters.search ? { search: filters.search } : {}),
     ...(filters.platform ? { platform: filters.platform } : {}),
     ...(filters.status ? { status: filters.status } : {}),
+    ...(filters.project_id ? { project_id: filters.project_id } : {}),
   }
 }
 
@@ -575,6 +616,7 @@ function openCreate() {
 
   Object.assign(formData, {
     platform_id: defaultPlatform?.id || '',
+    project_id: projectStore.currentId || 0,
     name: '', remote_url: '',
     skip_tls_verify: false, ca_cert_path: '', proxy_url: '',
   })
@@ -595,6 +637,7 @@ function openEdit(repo: Repo) {
 
   Object.assign(formData, {
     platform_id: matchingPlatform?.id || '',
+    project_id: repo.project_id || 0,
     name: repo.name, remote_url: repo.clone_url,
     skip_tls_verify: false, ca_cert_path: '', proxy_url: '',
   })

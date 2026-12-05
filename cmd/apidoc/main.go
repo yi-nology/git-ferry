@@ -787,4 +787,6 @@ func addCustomPaths(paths, schemas map[string]any) {
 	addMirrorPaths(paths, schemas)
 	// 身份与会话（E1）：路由手写在 biz/router/custom.go。
 	addAuthPaths(paths, schemas)
+	// 项目作用域（E2）：项目/用户组/项目授权同样手写在 custom.go。
+	addProjectPaths(paths, schemas)
 }

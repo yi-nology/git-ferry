@@ -127,9 +127,11 @@ type Principal struct {
 	Username    string
 	DisplayName string
 	Role        Role
-	Source      string // session|oidc|api_key|env_key|external
-	SessionID   uint
-	MustChange  bool
+	// Projects 项目级角色（E2）；key=项目 ID，取用户直接绑定与用户组绑定的最高值。
+	Projects   map[uint]Role
+	Source     string // session|oidc|api_key|env_key|external
+	SessionID  uint
+	MustChange bool
 }
 
 // Actor 审计展示名：显示名@用户名，缺一退化。
@@ -150,6 +152,45 @@ func (p Principal) CanWrite() bool { return p.Role == RoleAdmin || p.Role == Rol
 
 //nolint:gocritic // Principal 是值语义的小对象，拷贝是刻意的（避免 nil）
 func (p Principal) IsAdmin() bool { return p.Role == RoleAdmin }
+
+// ===== 项目作用域决策（E2） =====
+
+// Action 资源操作能力。
+type Action string
+
+const (
+	ActionRead   Action = "read"
+	ActionWrite  Action = "write"
+	ActionManage Action = "manage"
+)
+
+// Decide 单点授权决策：全局角色优先，其次项目角色（E2）。
+//
+// 语义（与 docs/design/project-scope-design.md 一致）：
+//   - 全局 admin/operator 的写权限覆盖所有项目（兼容存量部署）；
+//   - 项目 admin/operator 只在该项目内生效；
+//   - 项目 0（未归属）只认全局绑定；
+//   - read 由全局 readonly 兜底 —— 任意已认证用户可读。
+func Decide(global Role, projects map[uint]Role, action Action, projectID uint) bool {
+	if Can(global, string(action)) {
+		return true
+	}
+	if projectID == 0 {
+		return false
+	}
+	r, ok := projects[projectID]
+	if !ok {
+		return false
+	}
+	return Can(r, string(action))
+}
+
+// Decide 主体对某项目资源的决策。
+//
+//nolint:gocritic // Principal 是值语义的小对象，拷贝是刻意的（避免 nil）
+func (p Principal) Decide(action Action, projectID uint) bool {
+	return Decide(p.Role, p.Projects, action, projectID)
+}
 
 var principalKey = ctxscope.NewKey[Principal]("git-ferry/authz.Principal")
 

@@ -55,7 +55,7 @@ func TestPrincipalRoundTrip(t *testing.T) {
 		Role: RoleOperator, Source: "session", SessionID: 9, MustChange: true,
 	}
 	got, ok := PrincipalFromContext(WithPrincipal(context.Background(), p))
-	if !ok || got != p {
+	if !ok || !assert.ObjectsAreEqual(got, p) {
 		t.Fatalf("round trip mismatch: %#v %v", got, ok)
 	}
 	if p.Actor() != "Alice@alice" {
@@ -64,4 +64,29 @@ func TestPrincipalRoundTrip(t *testing.T) {
 	if !p.CanWrite() || p.IsAdmin() {
 		t.Fatal("operator must write but not admin")
 	}
+}
+
+// TestDecideProjectScope E2：全局与项目角色按「全局优先、项目内生效」合成。
+func TestDecideProjectScope(t *testing.T) {
+	projects := map[uint]Role{2: RoleOperator, 3: RoleAdmin}
+
+	// 全局 readonly：只在被授权的项目内可写；其它项目拒绝。
+	assert.True(t, Decide(RoleReadonly, projects, ActionWrite, 2))
+	assert.False(t, Decide(RoleReadonly, projects, ActionManage, 2), "项目 operator 不可治理")
+	assert.True(t, Decide(RoleReadonly, projects, ActionManage, 3))
+	assert.False(t, Decide(RoleReadonly, projects, ActionWrite, 4))
+
+	// 项目 0 只认全局绑定。
+	assert.False(t, Decide(RoleReadonly, projects, ActionWrite, 0))
+	assert.True(t, Decide(RoleOperator, projects, ActionWrite, 0))
+
+	// 全局 operator 保留全局写权限（兼容存量部署）。
+	assert.True(t, Decide(RoleOperator, nil, ActionWrite, 99))
+	assert.False(t, Decide(RoleOperator, nil, ActionManage, 99))
+
+	// 全局 admin 不受项目限制。
+	assert.True(t, Decide(RoleAdmin, nil, ActionManage, 99))
+
+	// read 由全局 readonly 兜底：任意已认证用户可读。
+	assert.True(t, Decide(RoleReadonly, nil, ActionRead, 99))
 }

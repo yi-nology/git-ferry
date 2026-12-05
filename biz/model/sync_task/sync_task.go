@@ -34,6 +34,8 @@ type SyncTaskInfo struct {
 	CreatedAt          string `thrift:"createdAt,18" form:"created_at" json:"created_at" query:"created_at"`
 	// DistributionGroupID 所属分发组(0=不属于;core #54,分发拓扑页消费)。
 	DistributionGroupID int64 `thrift:"distributionGroupId,29" form:"distribution_group_id" json:"distribution_group_id" query:"distribution_group_id"`
+	// ProjectID 项目归属(E2)。
+	ProjectID uint `thrift:"projectId,30" form:"project_id" json:"project_id" query:"project_id"`
 }
 
 func NewSyncTaskInfo() *SyncTaskInfo {
@@ -1209,6 +1211,8 @@ type ListTasksReq struct {
 	// 手写字段:本文件由 thriftgo 0.4.3 生成,升级工具链重生成会把
 	// 全部 tag 从 snake_case 翻成 camelCase 破坏 API 契约,故手改(见平台域先例)。
 	Search string `thrift:"search,5" json:"search" query:"search"`
+	// ProjectID 项目过滤(E2);0=不过滤。
+	ProjectID uint `thrift:"projectId,6" json:"project_id" query:"project_id"`
 }
 
 func NewListTasksReq() *ListTasksReq {
@@ -1976,6 +1980,8 @@ func (p *GetTaskResp) String() string {
 }
 
 type CreateTaskReq struct {
+	// ProjectID 项目归属(E2);0=默认项目。
+	ProjectID          uint    `thrift:"projectId,24" form:"project_id" json:"project_id" query:"project_id"`
 	Name               string  `thrift:"name,1" form:"name" json:"name" query:"name"`
 	SourceRepoKey      string  `thrift:"sourceRepoKey,2" form:"source_repo_key" json:"source_repo_key" query:"source_repo_key"`
 	SourceBranch       string  `thrift:"sourceBranch,3" form:"source_branch" json:"source_branch" query:"source_branch"`

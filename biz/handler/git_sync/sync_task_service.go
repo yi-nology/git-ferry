@@ -11,6 +11,7 @@ import (
 	"github.com/yi-nology/git-ferry/biz/model/sync_task"
 	"github.com/yi-nology/git-ferry/internal/converter"
 	"github.com/yi-nology/git-ferry/internal/corebridge"
+	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 )
 
@@ -25,7 +26,7 @@ func TaskList(ctx context.Context, c *app.RequestContext) {
 	// status/search 都是**真的过滤条件**:CLI 的 `task +list --status` 与前端
 	// 搜索框一直在发它们,而契约里原本没有这两个字段 ⇒ hertz 静默忽略 ⇒
 	// 用户拿到全量却以为筛过了(两个字段先后踩过同一个坑)。
-	list, total, err := GetSyncService().ListTasksFiltered(ctx, req.RepoKey, req.Status, req.Search, offset, limit)
+	list, total, err := GetSyncService().ListTasksFiltered(ctx, req.RepoKey, req.Status, req.Search, req.ProjectID, offset, limit)
 	if err != nil {
 		response.InternalError(c, err.Error())
 		return
@@ -66,9 +67,17 @@ func TaskCreate(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, "name, sourceRepoKey and targetRepoKey are required")
 		return
 	}
+	projectID, ok := ensureProject(ctx, c, req.ProjectID)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "task", req.Name) {
+		return
+	}
 
 	t, err := GetSyncService().CreateTask(ctx, &corebridge.CreateTaskRequest{
-		Name: req.Name, SourceRepoKey: req.SourceRepoKey, SourceBranch: req.SourceBranch,
+		ProjectID: projectID,
+		Name:      req.Name, SourceRepoKey: req.SourceRepoKey, SourceBranch: req.SourceBranch,
 		TargetRepoKey: req.TargetRepoKey, TargetBranch: req.TargetBranch,
 		SyncMode: req.SyncMode, Cron: req.Cron, GitTags: req.GitTags,
 		GitForce: req.GitForce,
@@ -93,6 +102,14 @@ func TaskUpdate(ctx context.Context, c *app.RequestContext) {
 	}
 	if req.Key == "" {
 		response.BadRequest(c, "key is required")
+		return
+	}
+	existing, err := GetSyncService().GetTask(ctx, req.Key)
+	if err != nil {
+		response.FromError(c, err)
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
 		return
 	}
 
@@ -129,6 +146,14 @@ func TaskDelete(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, "key is required")
 		return
 	}
+	existing, err := GetSyncService().GetTask(ctx, req.Key)
+	if err != nil {
+		response.FromError(c, err)
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
+		return
+	}
 	if err := GetSyncService().DeleteTask(ctx, req.Key); err != nil {
 		response.InternalError(c, err.Error())
 		return
@@ -145,6 +170,14 @@ func TaskRun(ctx context.Context, c *app.RequestContext) {
 	}
 	if req.Key == "" {
 		response.BadRequest(c, "key is required")
+		return
+	}
+	existing, err := GetSyncService().GetTask(ctx, req.Key)
+	if err != nil {
+		response.FromError(c, err)
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "task", req.Key) {
 		return
 	}
 	// 异步受理:同步执行可能分钟级,HTTP 不等它跑完;校验(存在/启用/并发快速失败)仍同步返回。

@@ -9,6 +9,7 @@ import (
 	"github.com/yi-nology/git-ferry/biz/model/repo"
 	"github.com/yi-nology/git-ferry/internal/converter"
 	"github.com/yi-nology/git-ferry/internal/corebridge"
+	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 	sdkprov "github.com/yi-nology/go-git-platform/provider"
 )
@@ -37,11 +38,12 @@ func RepoList(ctx context.Context, c *app.RequestContext) {
 	offset, limit := converter.PageToOffset(req.Page, req.PageSize)
 
 	filter := corebridge.RepoFilter{
-		Search:   req.Search,
-		Platform: req.Platform,
-		Status:   req.Status,
-		SortBy:   req.SortBy,
-		OrderBy:  req.SortOrder,
+		Search:    req.Search,
+		Platform:  req.Platform,
+		Status:    req.Status,
+		ProjectID: req.ProjectID,
+		SortBy:    req.SortBy,
+		OrderBy:   req.SortOrder,
 	}
 
 	list, total, err := GetSyncService().ListReposWithFilter(ctx, offset, limit, &filter)
@@ -86,6 +88,13 @@ func RepoCreate(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, "name and remoteUrl are required")
 		return
 	}
+	projectID, ok := ensureProject(ctx, c, req.ProjectID)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "repo", req.Name) {
+		return
+	}
 
 	// Get platform_id from query parameter
 	platformIDStr := c.Query("platform_id")
@@ -100,7 +109,7 @@ func RepoCreate(ctx context.Context, c *app.RequestContext) {
 	}
 
 	r, err := GetSyncService().CreateRepo(ctx, &corebridge.CreateRepoRequest{
-		Name: req.Name, RemoteURL: req.RemoteUrl, PlatformID: platformID,
+		ProjectID: projectID, Name: req.Name, RemoteURL: req.RemoteUrl, PlatformID: platformID,
 	})
 	if err != nil {
 		if sdkprov.IsInvalidInput(err) {
@@ -124,6 +133,14 @@ func RepoUpdate(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, "key is required")
 		return
 	}
+	existing, err := GetSyncService().GetRepo(ctx, req.Key)
+	if err != nil {
+		response.FromError(c, err)
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "repo", req.Key) {
+		return
+	}
 
 	r, err := GetSyncService().UpdateRepo(ctx, &corebridge.UpdateRepoRequest{
 		Key: req.Key, Name: req.Name,
@@ -144,6 +161,14 @@ func RepoDelete(ctx context.Context, c *app.RequestContext) {
 	}
 	if req.Key == "" {
 		response.BadRequest(c, "key is required")
+		return
+	}
+	existing, err := GetSyncService().GetRepo(ctx, req.Key)
+	if err != nil {
+		response.FromError(c, err)
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, existing.ProjectID, "repo", req.Key) {
 		return
 	}
 
@@ -215,6 +240,18 @@ func BatchRepos(ctx context.Context, c *app.RequestContext) {
 	if req.Action != "delete" {
 		response.BadRequest(c, fmt.Sprintf("unsupported action: %s", req.Action))
 		return
+	}
+	// 批量删除前逐仓库做项目级决策：任一仓库无写权限就整批拒绝，
+	// 不能先删掉有权限的部分、再对越权仓库报错。
+	for _, key := range req.Keys {
+		r, err := GetSyncService().GetRepo(ctx, key)
+		if err != nil {
+			response.FromError(c, err)
+			return
+		}
+		if !RequireProject(c, authz.ActionWrite, r.ProjectID, "repo", key) {
+			return
+		}
 	}
 
 	total := len(req.Keys)
