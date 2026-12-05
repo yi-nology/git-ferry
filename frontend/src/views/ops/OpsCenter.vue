@@ -34,10 +34,10 @@
         <a-tab-pane key="policy" tab="操作策略">
           <PolicyPanel />
         </a-tab-pane>
-        <a-tab-pane key="access" tab="访问复核">
+        <a-tab-pane v-if="auth.isAdmin" key="access" tab="访问复核">
           <AccessReviewPanel />
         </a-tab-pane>
-        <a-tab-pane key="audit" tab="安全审计">
+        <a-tab-pane v-if="auth.isAdmin" key="audit" tab="安全审计">
           <AuditStatsPanel />
         </a-tab-pane>
         <a-tab-pane key="approvals" tab="强推审批">
@@ -51,6 +51,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import PageHeader from '@/components/common/PageHeader.vue'
+import { useAuthStore } from '@/stores/auth'
 import OverviewPanel from './OverviewPanel.vue'
 import HealthScorePanel from './HealthScorePanel.vue'
 import InventoryPanel from './InventoryPanel.vue'
@@ -67,6 +68,7 @@ import ForcePushApprovalPanel from './ForcePushApprovalPanel.vue'
 
 defineOptions({ name: 'OpsCenter' })
 
+const auth = useAuthStore()
 const tab = ref('overview')
 </script>
 

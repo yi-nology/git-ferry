@@ -421,6 +421,8 @@ github.com/yi-nology/git-ferry-core v0.67.2 h1:OzDAiA7AmikmtlscfHlMj8OvD42vbR3MD
 github.com/yi-nology/git-ferry-core v0.67.2/go.mod h1:nvxSpQU+scm1yLzPBK1xLs9OG9w0g30+C92WpCogbUA=
 github.com/yi-nology/git-ferry-core v0.68.0 h1:sGcosvH9xt7is/Gs1jO+TrVJp50C/47fVmtDsyTQfYo=
 github.com/yi-nology/git-ferry-core v0.68.0/go.mod h1:nvxSpQU+scm1yLzPBK1xLs9OG9w0g30+C92WpCogbUA=
+github.com/yi-nology/git-ferry-core v0.68.1-0.20261205183120-4ec51bf4657b h1:KCkYejBrGqkxoEKKkVeStTdtUUoDTI/NQqvk6tYwGuI=
+github.com/yi-nology/git-ferry-core v0.68.1-0.20261205183120-4ec51bf4657b/go.mod h1:nvxSpQU+scm1yLzPBK1xLs9OG9w0g30+C92WpCogbUA=
 github.com/yi-nology/go-git-platform v1.2.0 h1:TBE02sN4TVP0LJUkJbb9c4T+pczcTiaPg4qK/Goa+k0=
 github.com/yi-nology/go-git-platform v1.2.0/go.mod h1:P+FZu3OThDhEO2D/ZOfYxEs+SIMpt7oSo61MLPiCtSo=
 github.com/yi-nology/go-gitcode v0.18.0 h1:86tWK79L+lGOoyf1AoKhYouqXeb26SPvcKI3T1gfPBs=
