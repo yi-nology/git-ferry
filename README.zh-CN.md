@@ -73,6 +73,7 @@ GitFerry 把这三件事收进一个自托管中枢：
 - 健康评分五维（reliability / freshness / schedule / safety / completeness）
 - 资产盘点（孤儿仓库）、RPO/RTO、漂移检测、统一待办、趋势
 - 用户目录 + 服务端会话 + 归属用户的 API Key、RBAC 三角色、OIDC JIT、审计导出与哈希链、legal_hold
+- 项目 + 用户组 + 项目级授权（`authz.Decide`）；任务/仓库写操作按项目隔离
 - Prometheus 指标、ntfy/gotify/webhook 通知、成功/失败分路心跳
 
 ### 接入面

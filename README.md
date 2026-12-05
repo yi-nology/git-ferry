@@ -73,6 +73,7 @@ Publish the content delta between two git trees — typically intranet → publi
 - Five-dimension health score (reliability / freshness / schedule / safety / completeness)
 - Inventory (orphan repos), RPO/RTO, drift detection, unified todo queue, trends
 - Users + server-side sessions + owned API keys + RBAC (admin/operator/readonly), OIDC JIT, audit export + hash chain, legal_hold
+- Projects + user groups + project-scoped grants (`authz.Decide`); task/repo writes isolated per project
 - Prometheus metrics, ntfy/gotify/webhook notifications, success/fail heartbeats
 
 ### Interfaces
