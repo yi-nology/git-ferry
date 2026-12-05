@@ -34,6 +34,9 @@
         <a-tab-pane key="policy" tab="操作策略">
           <PolicyPanel />
         </a-tab-pane>
+        <a-tab-pane key="access" tab="访问复核">
+          <AccessReviewPanel />
+        </a-tab-pane>
       </a-tabs>
     </div>
   </div>
@@ -52,6 +55,7 @@ import DRPanel from './DRPanel.vue'
 import DistributionPanel from './DistributionPanel.vue'
 import PolicyPanel from './PolicyPanel.vue'
 import GovernancePanel from './GovernancePanel.vue'
+import AccessReviewPanel from './AccessReviewPanel.vue'
 
 defineOptions({ name: 'OpsCenter' })
 

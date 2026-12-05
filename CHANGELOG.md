@@ -35,6 +35,8 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
     用户 × 全局角色 × 项目角色 × 活跃 API Key × 最后登录，附项目/授权清单；
     `limit` 默认 500、最大 2000，超出由 `truncated` 标记。
   - OpenAPI 增加 `AccessReviewResponse` 与项目/授权/搬迁契约。
+  - 前端：运维中心新增「访问复核」页签（汇总指标 + 用户访问面 + 项目/授权清单，
+    支持用户上限与截断提示）。
 
 ### Compatibility
 

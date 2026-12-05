@@ -286,6 +286,50 @@ export interface RunAttempt {
   note?: string
 }
 
+/** 访问复核（E3）：用户 × 全局角色 × 项目角色 × 活跃 Key。 */
+export interface AccessReviewUser {
+  id: number
+  username: string
+  display_name: string
+  status: string
+  source: string
+  global_role: string
+  projects?: Record<string, string>
+  active_api_keys: number
+  last_login_at?: string
+}
+export interface AccessReviewProject {
+  id: number
+  key: string
+  name: string
+  status: string
+}
+export interface AccessReviewGrant {
+  id: number
+  project_id: number
+  subject_type: string
+  subject_id: number
+  role: string
+}
+export interface AccessReviewSummary {
+  users: number
+  active_users: number
+  global_admins: number
+  project_grants: number
+  projects: number
+  active_api_keys: number
+  users_without_explicit_role: number
+}
+export interface AccessReviewReport {
+  generated_at: string
+  total_users: number
+  truncated: boolean
+  summary: AccessReviewSummary
+  users: AccessReviewUser[]
+  projects: AccessReviewProject[]
+  grants: AccessReviewGrant[]
+}
+
 export const opsApi = {
   overview: () => http.get<unknown, OverviewData>('/ops/overview'),
   opsTodo: () => http.get<unknown, OpsTodoData>('/ops/todo'),
@@ -439,6 +483,9 @@ export const opsApi = {
     http.get<unknown, { ok: boolean; checked: number; broken_at?: number; message: string }>('/ops/audit-chain/verify'),
   rbac: () =>
     http.get<unknown, { role: string; user: string; permissions: Record<string, boolean> }>('/ops/rbac'),
+  /** 访问复核报告（E3，仅全局 admin）。 */
+  accessReview: (limit = 500) =>
+    http.get<unknown, AccessReviewReport>('/ops/access-review', { params: { limit } }),
 }
 
 /** DR 演练报告 */
