@@ -64,61 +64,47 @@ func SetOIDCConfig(cfg *OIDCConfig) {
 }
 
 // OIDCAuthMiddleware 校验 Authorization: Bearer <jwt>(HS256)。
-// 未启用时返回 nil,调用方应回退默认 API Key 鉴权。
+// 未启用时返回 nil,调用方回退组合鉴权链。
 func OIDCAuthMiddleware() app.HandlerFunc {
 	if oidcCfg == nil || !oidcCfg.Enabled || (oidcCfg.Secret == "" && len(oidcCfg.Keys) == 0) {
 		return nil
 	}
-	cfg := *oidcCfg
 	return func(ctx context.Context, c *app.RequestContext) {
-		authzHeader := string(c.GetHeader("Authorization"))
-		if !strings.HasPrefix(authzHeader, "Bearer ") {
-			c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized: bearer token required"})
+		p, ok := AuthenticateOIDC(ctx, c)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			c.Abort()
 			return
 		}
-		token := strings.TrimSpace(strings.TrimPrefix(authzHeader, "Bearer "))
-		claims, err := parseHS256JWT(token, cfg.Secret, cfg.Keys)
-		if err != nil {
-			c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized: " + err.Error()})
-			c.Abort()
-			return
-		}
-		if cfg.Issuer != "" && claims.Iss != cfg.Issuer {
-			c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized: issuer mismatch"})
-			c.Abort()
-			return
-		}
-		if cfg.Audience != "" && !audienceHas(claims.Aud, cfg.Audience) {
-			c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized: audience mismatch"})
-			c.Abort()
-			return
-		}
-		// exp 校验已内建于 kitx ParseSymmetric(RegisteredClaims 过期验证)——
-		// 原手搓 `claims.Exp > 0 && now > claims.Exp` 删除,语义等价。
-		userClaim := cfg.UserClaim
-		if userClaim == "" {
-			userClaim = "sub"
-		}
-		roleClaim := cfg.RoleClaim
-		if roleClaim == "" {
-			roleClaim = "role"
-		}
-		user := stringClaim(claims.Extra, userClaim)
-		if user == "" {
-			user = claims.Sub
-		}
-		roleStr := stringClaim(claims.Extra, roleClaim)
-		if roleStr == "" {
-			roleStr = cfg.DefaultRole
-		}
-		SetAuthUser(c, "oidc:"+user)
-		role := ParseRole(roleStr)
-		SetAuthRole(c, role)
-		// 角色**跟着 ctx 往后走**:工具层要判角色,
-		// 而进程内直调 core service 的入口(MCP / AI 助手)不过路由守卫。
-		c.Next(authz.WithRole(ctx, role))
+		SetPrincipal(c, p)
+		SetAuthUser(c, p.Actor())
+		SetAuthRole(c, p.Role)
+		c.Next(authz.WithPrincipal(ctx, p))
 	}
+}
+
+// resolveOIDCClaims 只做解析/校验，不写响应、不落库（组合链复用）。
+func resolveOIDCClaims(c *app.RequestContext) (*jwtClaims, *OIDCConfig, bool) {
+	if oidcCfg == nil || !oidcCfg.Enabled || (oidcCfg.Secret == "" && len(oidcCfg.Keys) == 0) {
+		return nil, nil, false
+	}
+	cfg := *oidcCfg
+	authzHeader := string(c.GetHeader("Authorization"))
+	if !strings.HasPrefix(authzHeader, "Bearer ") {
+		return nil, nil, false
+	}
+	token := strings.TrimSpace(strings.TrimPrefix(authzHeader, "Bearer "))
+	claims, err := parseHS256JWT(token, cfg.Secret, cfg.Keys)
+	if err != nil {
+		return nil, nil, false
+	}
+	if cfg.Issuer != "" && claims.Iss != cfg.Issuer {
+		return nil, nil, false
+	}
+	if cfg.Audience != "" && !audienceHas(claims.Aud, cfg.Audience) {
+		return nil, nil, false
+	}
+	return claims, &cfg, true
 }
 
 // jwtClaims 最小 JWT 声明集。

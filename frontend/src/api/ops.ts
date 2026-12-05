@@ -351,7 +351,7 @@ export const opsApi = {
   drDashboard: (maxSeconds = 0) =>
     http.get<unknown, DRDashboard>('/ops/dr-dashboard', { params: { max_seconds: maxSeconds } }),
   listDrillSchedules: () =>
-    http.get<unknown, DrillSchedule[]>('/ops/dr-schedules'),
+    http.get<unknown, DrillScheduleInfo[]>('/ops/dr-schedules'),
   upsertDrillSchedule: (taskKey: string, cron: string) =>
     http.post<unknown, { status: string }>('/ops/dr-schedules', { task_key: taskKey, cron }),
   deleteDrillSchedule: (taskKey: string) =>

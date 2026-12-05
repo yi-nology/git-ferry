@@ -58,6 +58,21 @@ type (
 	UpdateRuleRequest  = model.UpdateRuleRequest
 )
 
+// ===== E1 身份与会话类型（壳层 handler 不直接 import core 内部包） =====
+
+type (
+	User            = model.User
+	RoleBinding     = model.RoleBinding
+	AuthSession     = model.AuthSession
+	APIKey          = model.APIKey
+	AuthService     = coreservice.AuthService
+	CreateUserInput = coreservice.CreateUserInput
+	UpdateUserInput = coreservice.UpdateUserInput
+	UserFilter      = repository.UserFilter
+)
+
+func GeneratePassword() (string, error) { return coreservice.GeneratePassword() }
+
 const StatusSuccess = model.StatusSuccess
 
 // 触发来源常量(手动触发路径使用)

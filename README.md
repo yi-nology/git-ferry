@@ -72,7 +72,7 @@ Publish the content delta between two git trees — typically intranet → publi
 
 - Five-dimension health score (reliability / freshness / schedule / safety / completeness)
 - Inventory (orphan repos), RPO/RTO, drift detection, unified todo queue, trends
-- RBAC (admin/operator/readonly), OIDC JWT, audit export + hash chain, legal_hold
+- Users + server-side sessions + owned API keys + RBAC (admin/operator/readonly), OIDC JIT, audit export + hash chain, legal_hold
 - Prometheus metrics, ntfy/gotify/webhook notifications, success/fail heartbeats
 
 ### Interfaces
@@ -151,6 +151,12 @@ cp .env.example .env && openssl rand -base64 32   # set ENCRYPTION_KEY
 cp conf/config.example.yaml conf/config.yaml && make run
 # Open http://localhost:8890  (System → CLI / Agent has the command cheatsheet)
 ```
+
+**First login (E1 identity):** on an empty database the server creates `admin`
+(forced password change). In `release` mode set `GIT_SYNC_BOOTSTRAP_ADMIN_PASSWORD`
+before first start; in `debug` mode a one-time generated password is printed in the
+startup log. Existing deployments can keep using the shared API key (it maps to the
+bootstrap admin), then create per-user keys and remove `server.api_key`.
 
 ### Quick Start (AI Agent)
 
@@ -260,7 +266,7 @@ More screenshots: [`docs/screenshots/`](docs/screenshots/). Frontend dev: [`fron
 | **force-push approval** | `ops/force-push-approvals` request / list / Admin approve |
 | **Org mapping** | `POST /ops/org-mirror` (preserve/single/flat/mixed) + `resolve-org-target` |
 | **Starred / public org** | `POST /ops/import-starred` / `import-public-org` |
-| Governance | RBAC, OIDC JWT, legal_hold |
+| Governance | Users/sessions/API keys, RBAC, OIDC JIT, legal_hold |
 | Rebuild | `POST /ops/rebuild` |
 | Filtered import | `POST /ops/sync-platform` (exclude archived/fork, star/language/glob) |
 | GitHub archive | `POST /ops/migration` (Migration API tar.gz) |

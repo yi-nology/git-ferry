@@ -40,8 +40,8 @@
 | 层 | 负责 | 不负责 |
 |---|---|---|
 | `go-git-platform` | 跨仓 HTTP / git 原语：分页、凭证、七平台 REST、gitbackend | 同步编排、业务规则 |
-| `git-ferry-core` | 同步编排、DAO/锁、冷备、**一切业务规则与业务数据** | HTTP、鉴权、通知通道、AI |
-| `git-ferry` 壳 | HTTP 绑定、DTO 转换、鉴权、AI/CLI、通知通道、只读 gitserve | 业务规则、DB、平台 REST |
+| `git-ferry-core` | 同步编排、DAO/锁、冷备、身份数据（users/roles/sessions/api keys）、**一切业务规则与业务数据** | HTTP 传输、Cookie/CSRF、通知通道、AI |
+| `git-ferry` 壳 | HTTP 绑定、DTO 转换、认证传输（会话/OIDC/API Key）、AI/CLI、通知通道、只读 gitserve | 业务规则、DB、平台 REST |
 
 **判据一句话：「换一个壳（内网 / 其他前端）还要不要这段逻辑？」要 → core；不要 → 壳。**
 
@@ -354,13 +354,18 @@ func matchBranch(pattern, branch string) bool {
 
 ### 7.2 鉴权与 RBAC
 
+组合鉴权链（`ResolveAuthMiddleware`）：内网自定义 Provider 优先独占；否则
+
+`会话 Cookie → OIDC Bearer → API Key（环境变量/DB）`
+
 | 机制 | 说明 |
 |---|---|
-| `X-API-Key` | 主鉴权头，角色由 `server.api_key_role` 决定 |
-| 角色 | `admin` / `operator` / `readonly` 三档 |
+| 会话 Cookie | `gf_session`（HttpOnly）+ `gf_csrf` 双提交；本地账号 Argon2id 登录 |
+| OIDC JWT | `oidc_auth.go`；按 `issuer|sub` JIT 建/查用户，角色以本地绑定为准 |
+| `X-API-Key` | 环境变量主 Key（兼容，映射 bootstrap admin）+ DB Key（归属用户、可过期/吊销） |
+| 角色 | `admin` / `operator` / `readonly`；`role_bindings` 全局绑定（E2 扩项目作用域） |
 | 写操作守卫 | `WriteGuard()`（需写角色）/ `AdminGuard()`（需 admin） |
-| OIDC JWT | `oidc_auth.go`，外部 IdP 换取会话 |
-| 审计 | 操作日志 + 哈希链（`/ops/audit-chain/verify`） |
+| 审计 | 操作日志 + 哈希链；新增 `actor_user_id` / `actor_source` / `request_id`（旧链仍可验证） |
 
 ### 7.3 失败语义纪律
 

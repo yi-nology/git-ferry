@@ -47,3 +47,21 @@ func TestRoleFromContextOk(t *testing.T) {
 	assert.True(t, ok)
 	assert.Equal(t, RoleReadonly, r)
 }
+
+// TestPrincipalRoundTrip E1：Principal 在 ctx 中可往返，Actor/能力判定正确。
+func TestPrincipalRoundTrip(t *testing.T) {
+	p := Principal{
+		UserID: 7, Username: "alice", DisplayName: "Alice",
+		Role: RoleOperator, Source: "session", SessionID: 9, MustChange: true,
+	}
+	got, ok := PrincipalFromContext(WithPrincipal(context.Background(), p))
+	if !ok || got != p {
+		t.Fatalf("round trip mismatch: %#v %v", got, ok)
+	}
+	if p.Actor() != "Alice@alice" {
+		t.Fatalf("actor: %s", p.Actor())
+	}
+	if !p.CanWrite() || p.IsAdmin() {
+		t.Fatal("operator must write but not admin")
+	}
+}

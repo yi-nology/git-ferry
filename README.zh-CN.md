@@ -72,7 +72,7 @@ GitFerry 把这三件事收进一个自托管中枢：
 
 - 健康评分五维（reliability / freshness / schedule / safety / completeness）
 - 资产盘点（孤儿仓库）、RPO/RTO、漂移检测、统一待办、趋势
-- RBAC 三角色、OIDC JWT、审计导出与哈希链、legal_hold
+- 用户目录 + 服务端会话 + 归属用户的 API Key、RBAC 三角色、OIDC JIT、审计导出与哈希链、legal_hold
 - Prometheus 指标、ntfy/gotify/webhook 通知、成功/失败分路心跳
 
 ### 接入面
@@ -261,7 +261,7 @@ Vue 3 + Ant Design Vue。视觉锚点为 **GitHub Enterprise / Linear 式冷静�
 | **force-push 审批** | `ops/force-push-approvals` 申请 / 列表 / Admin 放行 |
 | **Org 映射** | `POST /ops/org-mirror`（preserve/single/flat/mixed）+ `resolve-org-target` |
 | **Starred / 公共 Org** | `POST /ops/import-starred` / `import-public-org` |
-| 治理 | RBAC 三角色、OIDC JWT、legal_hold |
+| 治理 | 用户/会话/API Key、RBAC 三角色、OIDC JIT、legal_hold |
 | 一键重建 | `POST /ops/rebuild` 清 workdir 全量重拉 |
 | 过滤导入 | `POST /ops/sync-platform` 排除 archived/fork、按 star/语言/glob |
 | GitHub 全量归档 | `POST /ops/migration` Migration API tar.gz |

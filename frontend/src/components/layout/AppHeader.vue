@@ -28,11 +28,29 @@
           <a-avatar :size="26" class="user-avatar">
             <template #icon><UserOutlined /></template>
           </a-avatar>
-          <span v-if="maskedKey" class="user-key">{{ maskedKey }}</span>
+          <span v-if="userLabel" class="user-key">{{ userLabel }}</span>
+          <a-tag v-if="roleLabel" :color="roleColor" class="user-role">{{ roleLabel }}</a-tag>
           <DownOutlined class="user-caret" />
         </span>
         <template #overlay>
           <a-menu>
+            <a-menu-item key="password" @click="go('/settings/password')">
+              <LockOutlined />
+              <span>修改密码</span>
+            </a-menu-item>
+            <a-menu-item key="sessions" @click="go('/settings/sessions')">
+              <ClockCircleOutlined />
+              <span>我的会话</span>
+            </a-menu-item>
+            <a-menu-item key="keys" @click="go('/settings/api-keys')">
+              <KeyOutlined />
+              <span>我的 API Key</span>
+            </a-menu-item>
+            <a-menu-item v-if="authStore.isAdmin" key="users" @click="go('/settings/users')">
+              <TeamOutlined />
+              <span>用户管理</span>
+            </a-menu-item>
+            <a-menu-divider />
             <a-menu-item key="logout" @click="handleLogout">
               <LogoutOutlined />
               <span>退出登录</span>
@@ -54,6 +72,10 @@ import {
   DownOutlined,
   LogoutOutlined,
   RobotOutlined,
+  LockOutlined,
+  ClockCircleOutlined,
+  KeyOutlined,
+  TeamOutlined,
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useAIChat } from '@/composables/useAIChat'
@@ -89,21 +111,48 @@ const parentTitle = computed(() => {
   return ''
 })
 
-const maskedKey = computed(() => {
-  const k = authStore.getApiKey() || ''
-  if (!k) return ''
-  if (k.length <= 8) return '****'
-  return `${k.slice(0, 4)}****${k.slice(-4)}`
+const userLabel = computed(() => {
+  const u = authStore.user
+  if (!u) return ''
+  return u.display_name || u.username
 })
+
+const roleLabel = computed(() => {
+  switch (authStore.user?.role) {
+    case 'admin':
+      return '管理员'
+    case 'operator':
+      return '操作员'
+    case 'readonly':
+      return '只读'
+    default:
+      return ''
+  }
+})
+
+const roleColor = computed(() => {
+  switch (authStore.user?.role) {
+    case 'admin':
+      return 'blue'
+    case 'operator':
+      return 'green'
+    default:
+      return 'default'
+  }
+})
+
+function go(path: string) {
+  router.push(path)
+}
 
 function toggleAssistant() {
   ai.toggle()
 }
 
-function handleLogout() {
+async function handleLogout() {
   // AI 会话含业务上下文,换账号登录不应延续上一账号的对话
   ai.reset()
-  authStore.clearApiKey()
+  await authStore.logout()
   router.push('/login')
 }
 </script>
@@ -195,8 +244,14 @@ function handleLogout() {
 .user-key {
   font-size: 12px;
   color: $text-secondary;
-  font-family: $font-mono;
   max-width: 140px;
+}
+
+.user-role {
+  margin: 0;
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 6px;
 }
 
 .user-caret {

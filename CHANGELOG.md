@@ -2,6 +2,36 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.17.0] - 2026-12-05
+
+### Added
+
+- **企业化 E1：身份与会话**（依赖 core v0.68.0）
+  - 登录页改为「账号登录 / API Key」双页签；账号登录走 Argon2id +
+    服务端会话 Cookie（`gf_session`）+ CSRF 双提交（`gf_csrf`）。
+  - 用户目录、全局角色绑定、API Key 生命周期（命名/过期/吊销/last-used）、
+    会话列表与单条吊销、强制改密、登录限流。
+  - OIDC Bearer 保留并升级为 JIT 用户映射（`issuer|sub` 幂等）。
+  - 审计写入真实身份：`actor_user_id` / `actor_source` / `request_id`；
+    旧哈希链仍可通过 `/ops/audit-chain/verify`。
+  - 新增 `/api/v1/users`、`/api/v1/api-keys`、`/api/v1/auth/*` 与用户管理/
+    我的 Key/我的会话/修改密码页面；OpenAPI 契约同步。
+
+### Fixed
+
+- 前端类型门禁两处漂移：`listDrillSchedules` 的 `DrillSchedule` 未定义
+  （应为 `DrillScheduleInfo`）、`DRPanel` 读取 `last_status`（core DTO 为
+  `lastStatus`）。`npm run build:check` 恢复通过。
+
+### Compatibility
+
+- 环境变量主 API Key、`SetScopedAPIKey`、内网自定义 `AuthMiddlewareProvider`
+  全部保持可用；主 Key 映射到 `source=bootstrap` 管理员（无该用户时保留
+  共享 Key 语义）。
+- 首次启动空库：`release` 模式需 `GIT_SYNC_BOOTSTRAP_ADMIN_PASSWORD`；若已配置
+  共享 API Key 则允许生成一次性密码（存量升级不被挡）；`debug` 模式生成并打印。
+- 升级顺序：先 core v0.68.0，再本壳。
+
 ## [v3.16.0] - 2026-12-02
 
 需求挖掘轮:core API 面与壳层暴露面 diff + 告警覆盖面 + 技术债 P0 归并,

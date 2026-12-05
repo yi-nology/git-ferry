@@ -8,6 +8,7 @@
 
 | 文档 | 状态 | 说明 |
 |------|------|------|
+| [identity-and-access-design.md](identity-and-access-design.md) | E1 实施中 | 企业化 E1：用户目录 + 会话/Cookie + API Key 生命周期 + OIDC JIT + 审计真实身份；E2 项目作用域、E3 审批合规只给边界 |
 | [acp-external-agent-design.md](acp-external-agent-design.md) | 实施中 | 外部 AI coding 工具接入（ACP）：执行后端可插拔、内置 eino / acpx / 原生 stdio 三种后端、领域工具经本服务 `/mcp` 复用、权限与治理边界 |
 | [history-sync-design.md](history-sync-design.md) | 现行 | 历史同步（双仓内容差异发布）：计划 → 冲突裁决 → 移植 → 推送 + 审计链 |
 | [history-sync-baseline.md](history-sync-baseline.md) | 实测基线 | 历史同步的实测数据来源（可复现 + 回归门禁） |

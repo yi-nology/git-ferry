@@ -22,17 +22,40 @@ func SetAuthMiddlewareProvider(p AuthMiddlewareProvider) {
 	authProvider = p
 }
 
-// ResolveAuthMiddleware 供 AuthMiddleware 使用：优先壳层 Provider,其次 OIDC Bearer,否则默认 API Key。
+// ResolveAuthMiddleware 认证链：自定义 Provider 优先独占；
+// 否则 会话 Cookie → OIDC Bearer → API Key（环境变量/DB）。
 func ResolveAuthMiddleware() app.HandlerFunc {
 	if authProvider != nil {
 		if mw := authProvider(); mw != nil {
 			return mw
 		}
 	}
-	if mw := handler.OIDCAuthMiddleware(); mw != nil {
-		return mw
+	return func(ctx context.Context, c *app.RequestContext) {
+		p, ok := handler.AuthenticateSession(ctx, c)
+		fromSession := ok
+		if !ok {
+			if p, ok = handler.AuthenticateOIDC(ctx, c); !ok {
+				p, ok = handler.AuthenticateAPIKey(ctx, c)
+			}
+		}
+		if !ok {
+			c.JSON(http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+			c.Abort()
+			return
+		}
+		if fromSession {
+			if !handler.EnforceCSRF(c) {
+				return
+			}
+			if handler.BlockMustChange(c, p) {
+				return
+			}
+		}
+		handler.SetPrincipal(c, p)
+		handler.SetAuthUser(c, p.Actor())
+		handler.SetAuthRole(c, p.Role)
+		c.Next(authz.WithPrincipal(ctx, p))
 	}
-	return DefaultAPIKeyAuthMiddleware()
 }
 
 // DefaultAPIKeyAuthMiddleware 校验 X-API-Key（常量时间比较）。

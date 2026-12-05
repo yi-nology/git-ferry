@@ -3,6 +3,7 @@ package router
 import (
 	"github.com/cloudwego/hertz/pkg/app/server"
 	"github.com/cloudwego/hertz/pkg/common/adaptor"
+	"github.com/hertz-contrib/requestid"
 	hertzmetrics "github.com/oekit/hertz/metrics"
 	handler "github.com/yi-nology/git-ferry/biz/handler"
 	"github.com/yi-nology/git-ferry/biz/handler/git_sync"
@@ -31,6 +32,39 @@ func CustomizedRegister(r *server.Hertz) {
 	// (含斜杠),而 :repoKey 只匹配**单段**路径 —— owner/repo 的 webhook 会直接 404,
 	// 也就是"在平台侧注册了 webhook,平台推过来却被路由丢掉"。
 	r.POST("/api/webhook/receive/*repoKey", git_sync.RateLimitMiddleware(), git_sync.ReceiveWebhook)
+
+	// ===== E1 身份与会话 =====
+	// 登录是公开入口：单独分组，只挂 requestid（不能进 _apiMw() 的 AuthMiddleware）。
+	authPublic := r.Group("/api/v1/auth", requestid.New(), git_sync.NoStore)
+	authPublic.POST("/login", git_sync.Login)
+
+	authAPI := r.Group("/api/v1/auth",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
+	authAPI.GET("/me", git_sync.Me)
+	authAPI.POST("/logout", git_sync.Logout)
+	authAPI.POST("/password", git_sync.ChangePassword)
+	authAPI.GET("/sessions", git_sync.ListMySessions)
+	authAPI.POST("/sessions/:id/revoke", git_sync.RevokeMySession)
+	authAPI.GET("/keys", git_sync.ListMyAPIKeys)
+	authAPI.POST("/keys", git_sync.CreateMyAPIKey)
+	authAPI.POST("/keys/:id/revoke", git_sync.RevokeMyAPIKey)
+
+	usersAPI := r.Group("/api/v1/users",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
+	usersAPI.GET("", git_sync.ListUsers)
+	usersAPI.POST("", git_sync.CreateUser)
+	usersAPI.PATCH("/:id", git_sync.UpdateUser)
+	usersAPI.POST("/:id/role", git_sync.SetUserRole)
+	usersAPI.POST("/:id/status", git_sync.SetUserStatus)
+	usersAPI.POST("/:id/password/reset", git_sync.ResetUserPassword)
+	usersAPI.GET("/:id/sessions", git_sync.ListUserSessions)
+	usersAPI.POST("/:id/sessions/revoke-all", git_sync.RevokeUserSessions)
+
+	keysAPI := r.Group("/api/v1/api-keys",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
+	keysAPI.GET("", git_sync.AdminListAPIKeys)
+	keysAPI.POST("", git_sync.AdminCreateAPIKey)
+	keysAPI.POST("/:id/revoke", git_sync.AdminRevokeAPIKey)
 
 	// AI 助手（未启用时 handler 返回 501;鉴权与业务 API 同强度）
 	ai := r.Group("/api/v1/ai", routergitsync.AuthMiddleware())

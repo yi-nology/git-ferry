@@ -2,8 +2,10 @@ package git_sync
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -24,7 +26,7 @@ func TestMain(m *testing.M) {
 
 	cfg := &corebridge.Config{}
 	cfg.Database.Driver = "sqlite"
-	cfg.Database.DSN = ":memory:"
+	cfg.Database.DSN = "file:" + filepath.Join(os.TempDir(), fmt.Sprintf("git_sync_router_test_%d.db", os.Getpid()))
 	cfg.Git.TempDir = "/tmp/git-sync-test"
 
 	svc, err := corebridge.NewService(cfg)

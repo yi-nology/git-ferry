@@ -785,4 +785,6 @@ func addCustomPaths(paths, schemas map[string]any) {
 	addHistorySyncPaths(paths, schemas)
 	// 镜像中心:同样是「非 IDL 定义端点」(路由手写),契约在 cmd/apidoc/mirror.go。
 	addMirrorPaths(paths, schemas)
+	// 身份与会话（E1）：路由手写在 biz/router/custom.go。
+	addAuthPaths(paths, schemas)
 }

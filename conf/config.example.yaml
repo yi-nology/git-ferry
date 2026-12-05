@@ -56,7 +56,24 @@ sync:
     #   prefix: ferry
 
 auth:
-  # OIDC/JWT Bearer(HS256);启用后优先于 X-API-Key
+  # E1 身份与会话（账号登录）
+  session:
+    cookie_name: gf_session
+    csrf_cookie_name: gf_csrf
+    idle_ttl_minutes: 480      # 滑动过期 8h
+    absolute_ttl_hours: 168    # 绝对过期 7d
+    cookie_secure: auto        # auto | true | false（反代下看 X-Forwarded-Proto）
+  login:
+    max_failures: 5
+    window_minutes: 15
+    ip_per_minute: 30
+  password:
+    min_length: 12
+    max_length: 128
+  bootstrap:
+    admin_username: admin
+    password_env: GIT_SYNC_BOOTSTRAP_ADMIN_PASSWORD  # release 模式首次启动必填
+  # OIDC/JWT Bearer(HS256);启用后作为组合鉴权链的一环
   oidc:
     enabled: false
     secret: ""               # HS256 共享密钥

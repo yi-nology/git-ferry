@@ -12,45 +12,48 @@
         <p>代码摆渡 · 同步 · 发布 · 备份</p>
       </div>
 
-      <a-form
-        :model="formState"
-        name="loginForm"
-        @finish="handleLogin"
-        class="login-form"
-      >
-        <a-form-item
-          name="apiKey"
-          :rules="[{ required: true, message: '请输入 API Key' }]"
-        >
-          <a-input-password
-            v-model:value="formState.apiKey"
-            placeholder="请输入 API Key"
-            size="large"
-            autofocus
-          >
-            <template #prefix>
-              <LockOutlined style="color: #BFBFBF;" />
-            </template>
-          </a-input-password>
-        </a-form-item>
+      <a-tabs v-model:activeKey="tab" centered class="login-tabs">
+        <a-tab-pane key="account" tab="账号登录">
+          <a-form :model="accountForm" name="accountLogin" @finish="handleAccountLogin">
+            <a-form-item name="username" :rules="[{ required: true, message: '请输入用户名' }]">
+              <a-input v-model:value="accountForm.username" placeholder="用户名" size="large" autofocus>
+                <template #prefix><UserOutlined style="color: #bfbfbf" /></template>
+              </a-input>
+            </a-form-item>
+            <a-form-item name="password" :rules="[{ required: true, message: '请输入密码' }]">
+              <a-input-password v-model:value="accountForm.password" placeholder="密码" size="large">
+                <template #prefix><LockOutlined style="color: #bfbfbf" /></template>
+              </a-input-password>
+            </a-form-item>
+            <a-form-item>
+              <a-button type="primary" html-type="submit" size="large" block :loading="loading">
+                登录
+              </a-button>
+            </a-form-item>
+          </a-form>
+        </a-tab-pane>
 
-        <a-form-item>
-          <a-button
-            type="primary"
-            html-type="submit"
-            size="large"
-            block
-            :loading="loading"
-          >
-            登录
-          </a-button>
-        </a-form-item>
-      </a-form>
+        <a-tab-pane key="apikey" tab="API Key">
+          <a-form :model="keyForm" name="keyLogin" @finish="handleKeyLogin">
+            <a-form-item name="apiKey" :rules="[{ required: true, message: '请输入 API Key' }]">
+              <a-input-password v-model:value="keyForm.apiKey" placeholder="请输入 API Key" size="large">
+                <template #prefix><LockOutlined style="color: #bfbfbf" /></template>
+              </a-input-password>
+            </a-form-item>
+            <a-form-item>
+              <a-button type="primary" html-type="submit" size="large" block :loading="loading">
+                登录
+              </a-button>
+            </a-form-item>
+          </a-form>
+        </a-tab-pane>
+      </a-tabs>
 
       <div class="login-footer">
         <div class="footer-tip">
           <InfoCircleOutlined />
-          <span>请向管理员获取 API Key</span>
+          <span v-if="tab === 'account'">首次登录请使用管理员提供的账号</span>
+          <span v-else>兼容模式：仅建议脚本或临时使用，建议迁移到账号登录</span>
         </div>
       </div>
     </div>
@@ -60,37 +63,43 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { LockOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
+import { LockOutlined, InfoCircleOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/stores/auth'
-import { systemApi } from '@/api'
 import { notifySuccess, notifyError } from '@/utils/notify'
-import { ApiError } from '@/api/http'
 
 const router = useRouter()
 const authStore = useAuthStore()
 const loading = ref(false)
+const tab = ref<'account' | 'apikey'>('account')
 
-const formState = reactive({
-  apiKey: '',
-})
+const accountForm = reactive({ username: '', password: '' })
+const keyForm = reactive({ apiKey: '' })
 
-const handleLogin = async () => {
+const handleAccountLogin = async () => {
   loading.value = true
   try {
-    authStore.setApiKey(formState.apiKey)
-    // 探测 API Key 有效性(走统一 axios 实例,自动注入 X-API-Key)
-    await systemApi.status()
+    await authStore.login(accountForm.username.trim(), accountForm.password)
     notifySuccess('登录成功')
-    router.push('/dashboard')
-  } catch (e) {
-    authStore.clearApiKey()
-    if (e instanceof ApiError && e.code === 401) {
-      // API Key 无效/过期:给出明确中文提示,避免裸露的后端英文错误
-      notifyError('API Key 无效或已过期，请检查后重新输入')
+    if (authStore.mustChangePassword) {
+      await router.push('/settings/password')
     } else {
-      // 网络错误等
-      notifyError('无法连接到服务器，请检查服务是否已启动')
+      await router.push('/dashboard')
     }
+  } catch (e) {
+    notifyError(e instanceof Error ? e.message : '登录失败，请检查账号密码')
+  } finally {
+    loading.value = false
+  }
+}
+
+const handleKeyLogin = async () => {
+  loading.value = true
+  try {
+    await authStore.loginWithKey(keyForm.apiKey.trim())
+    notifySuccess('登录成功')
+    await router.push('/dashboard')
+  } catch (e) {
+    notifyError(e instanceof Error ? e.message : 'API Key 无效或已过期')
   } finally {
     loading.value = false
   }
@@ -123,7 +132,7 @@ const handleLogin = async () => {
 
 .login-header {
   text-align: center;
-  margin-bottom: 28px;
+  margin-bottom: 16px;
 
   .logo-icon {
     margin-bottom: 12px;
@@ -147,9 +156,7 @@ const handleLogin = async () => {
   }
 }
 
-.login-form {
-  margin-bottom: 8px;
-
+.login-tabs {
   :deep(.ant-input-affix-wrapper),
   :deep(.ant-btn) {
     border-radius: $radius-md;
@@ -164,7 +171,7 @@ const handleLogin = async () => {
 
 .login-footer {
   text-align: center;
-  margin-top: 20px;
+  margin-top: 8px;
 
   .footer-tip {
     font-size: $fs-body;
@@ -173,22 +180,6 @@ const handleLogin = async () => {
     align-items: center;
     justify-content: center;
     gap: 6px;
-    margin-bottom: 12px;
-  }
-
-  .footer-hint {
-    font-size: $fs-caption;
-    color: $text-tertiary;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-
-    .ant-tag {
-      margin: 0;
-      padding: 0 6px;
-      border-radius: $radius-sm;
-    }
   }
 }
 </style>

@@ -32,6 +32,10 @@ const routes: RouteRecordRaw[] = [
       { path: 'settings/platforms', name: 'PlatformSettings', component: () => import('@/views/settings/PlatformSettings.vue'), meta: { title: '平台管理' } },
       { path: 'settings/ai', name: 'AISettings', component: () => import('@/views/settings/AISettings.vue'), meta: { title: 'AI 助手配置' } },
       { path: 'settings/dev', name: 'DeveloperHub', component: () => import('@/views/settings/DeveloperHub.vue'), meta: { title: 'CLI / Agent 入口' } },
+      { path: 'settings/users', name: 'UserManagement', component: () => import('@/views/settings/Users.vue'), meta: { title: '用户管理', requiresAdmin: true } },
+      { path: 'settings/api-keys', name: 'APIKeys', component: () => import('@/views/settings/APIKeys.vue'), meta: { title: 'API Key' } },
+      { path: 'settings/sessions', name: 'Sessions', component: () => import('@/views/settings/Sessions.vue'), meta: { title: '我的会话' } },
+      { path: 'settings/password', name: 'PasswordSettings', component: () => import('@/views/settings/Password.vue'), meta: { title: '修改密码' } },
       { path: ':pathMatch(.*)*', name: 'NotFound', component: () => import('@/views/NotFound.vue'), meta: { title: '页面不存在' } },
     ],
   },
@@ -47,14 +51,21 @@ const router = createRouter({
 })
 
 // 鉴权守卫
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const authStore = useAuthStore()
-  const requiresAuth = to.matched.some((r) => r.meta.requiresAuth)
+  if (!authStore.ready) await authStore.fetchMe()
 
+  const requiresAuth = to.matched.some((r) => r.meta.requiresAuth)
   if (requiresAuth && !authStore.isAuthenticated) {
     return '/login'
   }
   if (to.path === '/login' && authStore.isAuthenticated) {
+    return '/dashboard'
+  }
+  if (authStore.isAuthenticated && authStore.mustChangePassword && to.path !== '/settings/password') {
+    return '/settings/password'
+  }
+  if (to.meta.requiresAdmin && !authStore.isAdmin) {
     return '/dashboard'
   }
   return true

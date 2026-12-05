@@ -34,10 +34,10 @@ func recordAudit(ctx context.Context, c *app.RequestContext, action, resourceTyp
 // Detail 承载结构化补充信息(如历史同步的 base_head/head/run id),
 // 它同样进入哈希链 payload —— 明细被改也会被检出。
 func recordAuditDetail(ctx context.Context, c *app.RequestContext, action, resourceType, resourceKey, resource, detail string) {
-	// 优先已认证身份(鉴权中间件写入,不可伪造)。
-	// X-User 仅在未走过鉴权中间件时兜底(兼容旧脚本),共享 API Key 场景下
-	// DefaultAPIKeyAuthMiddleware 已写入 api-key:<指纹>,此处不会再读到伪造头。
-	actor := GetAuthUser(c)
+	// 优先已认证主体（鉴权中间件写入，不可伪造）。
+	// X-User 仅在未走过鉴权中间件时兜底(兼容旧脚本)。
+	p := PrincipalFromRequest(c)
+	actor := p.Actor()
 	if actor == "" {
 		actor = string(c.GetHeader("X-User"))
 	}
@@ -53,6 +53,9 @@ func recordAuditDetail(ctx context.Context, c *app.RequestContext, action, resou
 		IP:           c.ClientIP(),
 		Status:       corebridge.StatusSuccess,
 		Detail:       logredact.Redact(detail),
+		ActorUserID:  p.UserID,
+		ActorSource:  p.Source,
+		RequestID:    string(c.Response.Header.Get("X-Request-ID")),
 	}
 	if svc := GetSyncService(); svc != nil {
 		if err := svc.RecordOperation(ctx, entry); err != nil {

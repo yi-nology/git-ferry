@@ -18,15 +18,25 @@ export class ApiError extends Error {
 const http = axios.create({
   baseURL: '/api/v1',
   timeout: 30000,
+  withCredentials: true,
   headers: { 'Content-Type': 'application/json' },
 })
 
-// 请求拦截器:注入 API Key
+function readCookie(name: string): string {
+  const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'))
+  return m ? decodeURIComponent(m[1]) : ''
+}
+
+// 请求拦截器：API Key 模式注入 X-API-Key；会话模式注入 CSRF 双提交头。
 http.interceptors.request.use((config) => {
   const authStore = useAuthStore()
-  const apiKey = authStore.getApiKey()
-  if (apiKey) {
-    config.headers['X-API-Key'] = apiKey
+  const method = (config.method || 'get').toUpperCase()
+  if (authStore.mode === 'apikey') {
+    const apiKey = authStore.getApiKey()
+    if (apiKey) config.headers['X-API-Key'] = apiKey
+  } else if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+    const csrf = readCookie('gf_csrf')
+    if (csrf) config.headers['X-CSRF-Token'] = csrf
   }
   return config
 })
@@ -74,7 +84,7 @@ http.interceptors.response.use(
 
     if (status === 401) {
       const authStore = useAuthStore()
-      authStore.clearApiKey()
+      authStore.handleUnauthorized()
       // 动态 import router 规避循环依赖;已位于 /login 时不再重复跳转
       if (window.location.pathname !== '/login') {
         import('@/router').then((m) => m.default.push('/login'))

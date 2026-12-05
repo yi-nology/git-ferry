@@ -17,6 +17,8 @@ type ShellConfig struct {
 	APIKeyRole string
 	// OIDC 可选 JWT Bearer 鉴权(HS256)。
 	OIDC *OIDCSettings
+	// Auth E1 身份/会话/登录/密码/bootstrap 配置（auth 段其余部分）。
+	Auth *AuthSettings
 	// Notify 多通道通知（ntfy/gotify/heartbeat）。
 	Notify *notify.Config
 	// RunWatch 运行观察与失败自动补偿设置。
@@ -46,6 +48,43 @@ type OIDCSettings struct {
 	DefaultRole string `yaml:"default_role"`
 }
 
+// AuthSessionSettings 对应 yaml auth.session 段。
+type AuthSessionSettings struct {
+	CookieName       string `yaml:"cookie_name"`
+	CSRFCookieName   string `yaml:"csrf_cookie_name"`
+	IdleTTLMinutes   int    `yaml:"idle_ttl_minutes"`
+	AbsoluteTTLHours int    `yaml:"absolute_ttl_hours"`
+	CookieSecure     string `yaml:"cookie_secure"`
+}
+
+// AuthLoginSettings 对应 yaml auth.login 段。
+type AuthLoginSettings struct {
+	MaxFailures   int `yaml:"max_failures"`
+	WindowMinutes int `yaml:"window_minutes"`
+	IPPerMinute   int `yaml:"ip_per_minute"`
+}
+
+// AuthPasswordSettings 对应 yaml auth.password 段。
+type AuthPasswordSettings struct {
+	MinLength int `yaml:"min_length"`
+	MaxLength int `yaml:"max_length"`
+}
+
+// AuthBootstrapSettings 对应 yaml auth.bootstrap 段。
+type AuthBootstrapSettings struct {
+	AdminUsername string `yaml:"admin_username"`
+	PasswordEnv   string `yaml:"password_env"`
+}
+
+// AuthSettings 对应 yaml auth 段（E1 部分 + 既有 oidc）。
+type AuthSettings struct {
+	Session   AuthSessionSettings   `yaml:"session"`
+	Login     AuthLoginSettings     `yaml:"login"`
+	Password  AuthPasswordSettings  `yaml:"password"`
+	Bootstrap AuthBootstrapSettings `yaml:"bootstrap"`
+	OIDC      *OIDCSettings         `yaml:"oidc"`
+}
+
 // RunWatchSettings 对应 yaml runwatch 段,main 启动时转成 runwatch.Config。
 type RunWatchSettings struct {
 	// Mode 事件源：event(默认，订阅 core 完成事件) | poll(轮询兜底)
@@ -64,9 +103,7 @@ type shellOverlay struct {
 		APIKey     string `yaml:"api_key"`
 		APIKeyRole string `yaml:"api_key_role"`
 	} `yaml:"server"`
-	Auth struct {
-		OIDC *OIDCSettings `yaml:"oidc"`
-	} `yaml:"auth"`
+	Auth     *AuthSettings     `yaml:"auth"`
 	Notify   *notify.Config    `yaml:"notify"`
 	RunWatch *RunWatchSettings `yaml:"runwatch"`
 	GitServe *GitServeSettings `yaml:"git_serve"`
@@ -97,11 +134,16 @@ func LoadShellConfig(path string) (*ShellConfig, error) {
 	if apiKeyRole == "" {
 		apiKeyRole = overlay.Server.APIKeyRole
 	}
+	var oidc *OIDCSettings
+	if overlay.Auth != nil {
+		oidc = overlay.Auth.OIDC
+	}
 	return &ShellConfig{
 		Config:     cfg,
 		APIKey:     apiKey,
 		APIKeyRole: apiKeyRole,
-		OIDC:       overlay.Auth.OIDC,
+		OIDC:       oidc,
+		Auth:       overlay.Auth,
 		Notify:     overlay.Notify,
 		RunWatch:   overlay.RunWatch,
 		GitServe:   overlay.GitServe,

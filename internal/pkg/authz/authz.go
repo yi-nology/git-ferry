@@ -118,3 +118,55 @@ func RoleFromContextOk(ctx context.Context) (Role, bool) {
 	}
 	return RoleReadonly, false
 }
+
+// ===== Principal（企业化 E1） =====
+
+// Principal 一次请求的已认证主体。
+type Principal struct {
+	UserID      uint
+	Username    string
+	DisplayName string
+	Role        Role
+	Source      string // session|oidc|api_key|env_key|external
+	SessionID   uint
+	MustChange  bool
+}
+
+// Actor 审计展示名：显示名@用户名，缺一退化。
+//
+//nolint:gocritic // Principal 是值语义的小对象，拷贝是刻意的（避免 nil）
+func (p Principal) Actor() string {
+	if p.DisplayName != "" && p.Username != "" {
+		return p.DisplayName + "@" + p.Username
+	}
+	if p.Username != "" {
+		return p.Username
+	}
+	return ""
+}
+
+//nolint:gocritic // Principal 是值语义的小对象，拷贝是刻意的（避免 nil）
+func (p Principal) CanWrite() bool { return p.Role == RoleAdmin || p.Role == RoleOperator }
+
+//nolint:gocritic // Principal 是值语义的小对象，拷贝是刻意的（避免 nil）
+func (p Principal) IsAdmin() bool { return p.Role == RoleAdmin }
+
+var principalKey = ctxscope.NewKey[Principal]("git-ferry/authz.Principal")
+
+// WithPrincipal 把主体放进 ctx（MCP/AI 工具层判权用）。
+//
+//nolint:gocritic // Principal 是值语义的小对象，拷贝是刻意的（避免 nil）
+func WithPrincipal(ctx context.Context, p Principal) context.Context {
+	if ctx == nil {
+		return nil
+	}
+	return ctxscope.With(ctx, principalKey, p)
+}
+
+// PrincipalFromContext 取 ctx 里的主体。
+func PrincipalFromContext(ctx context.Context) (Principal, bool) {
+	if ctx == nil {
+		return Principal{}, false
+	}
+	return ctxscope.From(ctx, principalKey)
+}

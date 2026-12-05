@@ -236,7 +236,7 @@ const unprotectedTasks = computed(() => {
   return total - enabled > 0 ? [`${total - enabled} 个任务未启用 git_bundle`] : []
 })
 const drillFailSchedule = computed(() => {
-  const bad = dash.value?.schedules?.filter((x) => x.last_status === 'failed') || []
+  const bad = dash.value?.schedules?.filter((x) => x.lastStatus === 'failed') || []
   return bad.length ? `${bad.length} 个计划最近演练失败(见下表 last_error)` : ''
 })
 

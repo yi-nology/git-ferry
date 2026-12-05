@@ -2,7 +2,9 @@ package main
 
 import (
 	"context"
+	"os"
 	"sync"
+	"time"
 
 	"github.com/oekit/logx"
 	"github.com/yi-nology/git-ferry/biz/handler/git_sync"
@@ -68,6 +70,58 @@ func main() {
 			UserClaim:   shellCfg.OIDC.UserClaim,
 			DefaultRole: shellCfg.OIDC.DefaultRole,
 		})
+	}
+
+	// ===== E1 身份：认证运行时配置 + 首管理员 =====
+	authCfg := shellCfg.Auth
+	if authCfg != nil {
+		git_sync.SetAuthRuntime(git_sync.AuthRuntime{
+			SessionCookie:  authCfg.Session.CookieName,
+			CSRFCookie:     authCfg.Session.CSRFCookieName,
+			IdleTTL:        time.Duration(authCfg.Session.IdleTTLMinutes) * time.Minute,
+			AbsoluteTTL:    time.Duration(authCfg.Session.AbsoluteTTLHours) * time.Hour,
+			CookieSecure:   authCfg.Session.CookieSecure,
+			MaxFailures:    authCfg.Login.MaxFailures,
+			WindowMinutes:  authCfg.Login.WindowMinutes,
+			IPPerMinute:    authCfg.Login.IPPerMinute,
+			MinPasswordLen: authCfg.Password.MinLength,
+			MaxPasswordLen: authCfg.Password.MaxLength,
+		})
+		syncSvc.Auth().SetPasswordPolicy(authCfg.Password.MinLength, authCfg.Password.MaxLength)
+	}
+	if n, nerr := syncSvc.Auth().UserCount(context.Background()); nerr == nil && n == 0 {
+		username := "admin"
+		//nolint:gosec // 这是环境变量名，不是凭据值
+		passwordEnv := "GIT_SYNC_BOOTSTRAP_ADMIN_PASSWORD"
+		if authCfg != nil {
+			if authCfg.Bootstrap.AdminUsername != "" {
+				username = authCfg.Bootstrap.AdminUsername
+			}
+			if authCfg.Bootstrap.PasswordEnv != "" {
+				passwordEnv = authCfg.Bootstrap.PasswordEnv
+			}
+		}
+		pw := os.Getenv(passwordEnv)
+		generated := false
+		if pw == "" {
+			// 存量部署（已配置共享 API Key）允许生成随机密码：不能因为升级本身
+			// 把老部署挡在门外；共享 Key 仍可登录并映射到该 bootstrap 管理员。
+			if shellCfg.Server.Mode == "release" && shellCfg.APIKey == "" {
+				serve.ExitOnFail("首次启动需要 "+passwordEnv+"（release 模式且未配置共享 API Key）", nil)
+			}
+			pw, err = corebridge.GeneratePassword()
+			if err != nil {
+				serve.ExitOnFail("生成管理员密码失败", err)
+			}
+			generated = true
+		}
+		if _, berr := syncSvc.Auth().BootstrapAdmin(context.Background(), username, pw); berr != nil {
+			serve.ExitOnFail("创建首管理员失败", berr)
+		}
+		if generated {
+			logger.Warn("bootstrap admin password generated — 登录后立即修改",
+				"username", username, "password", pw)
+		}
 	}
 
 	// AI 助手:yaml 默认 + data/ai-settings.json 界面覆盖;未启用 → Runner=nil,端点 501
