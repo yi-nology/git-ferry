@@ -8,9 +8,11 @@ import (
 )
 
 type WebhookRuleInfo struct {
-	ID            int64  `thrift:"id,1" form:"id" json:"id" query:"id"`
-	Name          string `thrift:"name,2" form:"name" json:"name" query:"name"`
-	RepoKey       string `thrift:"repoKey,3" form:"repo_key" json:"repo_key" query:"repo_key"`
+	ID      int64  `thrift:"id,1" form:"id" json:"id" query:"id"`
+	Name    string `thrift:"name,2" form:"name" json:"name" query:"name"`
+	RepoKey string `thrift:"repoKey,3" form:"repo_key" json:"repo_key" query:"repo_key"`
+	// ProjectID 项目归属（E2）。
+	ProjectID     uint   `thrift:"projectId,12" form:"project_id" json:"project_id" query:"project_id"`
 	EventType     string `thrift:"eventType,4" form:"event_type" json:"event_type" query:"event_type"`
 	BranchPattern string `thrift:"branchPattern,5" form:"branch_pattern" json:"branch_pattern" query:"branch_pattern"`
 	Action        string `thrift:"action,6" form:"action" json:"action" query:"action"`

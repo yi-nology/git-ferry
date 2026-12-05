@@ -56,6 +56,92 @@ func ensureProject(ctx context.Context, c *app.RequestContext, projectID uint) (
 	return projectID, true
 }
 
+// normalizeProjectID 把 0 归一化为默认项目（迁移前的存量资源）。
+func normalizeProjectID(id uint) uint {
+	if id == 0 {
+		return corebridge.DefaultProjectID
+	}
+	return id
+}
+
+func lookupFailed(c *app.RequestContext, what string, err error) {
+	if err == nil {
+		response.NotFound(c, what+" not found")
+		return
+	}
+	response.NotFound(c, fmt.Sprintf("%s not found: %v", what, err))
+}
+
+// projectIDForRepo 按仓库 key 取项目归属。
+func projectIDForRepo(ctx context.Context, c *app.RequestContext, key string) (uint, bool) {
+	r, err := GetSyncService().GetRepo(ctx, key)
+	if err != nil || r == nil {
+		lookupFailed(c, "repo "+key, err)
+		return 0, false
+	}
+	return normalizeProjectID(r.ProjectID), true
+}
+
+// projectIDForMirrorChannel 按通道 ID 取项目归属。
+func projectIDForMirrorChannel(c *app.RequestContext, channelID uint) (uint, bool) {
+	ch, err := GetSyncService().Mirror().GetMirrorChannel(channelID)
+	if err != nil || ch == nil {
+		lookupFailed(c, "mirror channel", err)
+		return 0, false
+	}
+	return normalizeProjectID(ch.ProjectID), true
+}
+
+// projectIDForMirrorTarget 按目标 ID 取所属通道的项目归属。
+func projectIDForMirrorTarget(c *app.RequestContext, targetID uint) (uint, bool) {
+	t, err := GetSyncService().Mirror().GetMirrorTarget(targetID)
+	if err != nil || t == nil {
+		lookupFailed(c, "mirror target", err)
+		return 0, false
+	}
+	return projectIDForMirrorChannel(c, t.ChannelID)
+}
+
+// projectIDForHistoryChannel 按通道 ID 取项目归属。
+func projectIDForHistoryChannel(ctx context.Context, c *app.RequestContext, channelID uint) (uint, bool) {
+	ch, err := GetSyncService().GetHistoryChannel(ctx, channelID)
+	if err != nil || ch == nil {
+		lookupFailed(c, "history channel", err)
+		return 0, false
+	}
+	return normalizeProjectID(ch.ProjectID), true
+}
+
+// projectIDForHistoryTarget 按推送目标 ID 取所属通道的项目归属。
+func projectIDForHistoryTarget(ctx context.Context, c *app.RequestContext, targetID uint) (uint, bool) {
+	t, err := GetSyncService().History().GetHistoryTarget(targetID)
+	if err != nil || t == nil {
+		lookupFailed(c, "history target", err)
+		return 0, false
+	}
+	return projectIDForHistoryChannel(ctx, c, t.ChannelID)
+}
+
+// projectIDForRule 按规则 ID 取项目归属（规则跟随仓库）。
+func projectIDForRule(ctx context.Context, c *app.RequestContext, ruleID uint) (uint, bool) {
+	r, err := GetSyncService().GetRule(ctx, ruleID)
+	if err != nil || r == nil {
+		lookupFailed(c, "webhook rule", err)
+		return 0, false
+	}
+	return projectIDForRepo(ctx, c, r.RepoKey)
+}
+
+// projectIDForEvent 按事件 ID 取项目归属（事件跟随仓库）。
+func projectIDForEvent(ctx context.Context, c *app.RequestContext, eventID uint) (uint, bool) {
+	e, err := GetSyncService().FindEventByID(eventID)
+	if err != nil || e == nil {
+		lookupFailed(c, "webhook event", err)
+		return 0, false
+	}
+	return projectIDForRepo(ctx, c, e.RepoKey)
+}
+
 func pathID(c *app.RequestContext) (uint, bool) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil || id == 0 {

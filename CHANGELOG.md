@@ -6,15 +6,19 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
 
 ### Added
 
-- **企业化 E2-P1：项目作用域与授权**（依赖 core 下一版本，migration v21）
+- **企业化 E2-P1/P2：项目作用域与授权**（依赖 core 下一版本，migration v21）
   - `authz.Principal.Projects` + 单点 `Decide(global, projects, action, projectID)`；
     会话/OIDC/DB API Key 认证时加载有效项目角色，登录与 `/auth/me` 下发。
-  - 任务创建/更新/删除/触发、仓库创建/更新/删除/批量删除按资源 `project_id` 鉴权；
-    拒绝写落 `authz.deny` 审计（actor/project/action）。
-  - 任务/仓库列表支持 `project_id` 过滤；创建表单支持项目归属（默认 default）。
+  - 任务/仓库、镜像通道/目标、历史通道/目标/执行/裁决/回滚、Webhook 规则/事件重试
+    均按资源 `project_id` 鉴权；拒绝写落 `authz.deny` 审计（actor/project/action）。
+  - 项目作用域路由新增 `ProjectWriteGuard` 粗筛（全局写角色或任意项目角色），
+    精确判定在 handler；历史回滚要求项目 `manage`。
+  - MCP/AI 工具层（run/retry/rebuild/histsync sync/override/凭据轮换/仓库连通性）
+    在确认与预审批之前走同一 `Decide`。
+  - 任务/仓库列表支持 `project_id` 过滤；镜像通道列表跟随顶栏项目切换器。
   - 新端点：`/api/v1/projects`、`/api/v1/projects/{id}/grants`、
     `/api/v1/groups`、`/api/v1/directory/users`；OpenAPI 同步。
-  - 前端：顶栏项目切换器、任务/仓库项目过滤、创建表单项目选择、
+  - 前端：顶栏项目切换器、任务/仓库/镜像项目过滤、创建表单项目选择、
     「项目与授权」页面（项目/用户组/成员/授权）。
 
 ### Compatibility

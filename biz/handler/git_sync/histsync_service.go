@@ -15,6 +15,7 @@ import (
 	"github.com/oagentkit/guardx/logredact"
 
 	"github.com/yi-nology/git-ferry/internal/corebridge"
+	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 )
 
@@ -68,6 +69,14 @@ func HistoryChannelCreate(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, err.Error())
 		return
 	}
+	projectID, ok := ensureProject(ctx, c, req.ProjectID)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", req.Name) {
+		return
+	}
+	req.ProjectID = projectID
 	out, err := GetSyncService().CreateHistoryChannel(ctx, req)
 	if err != nil {
 		response.FromError(c, err)
@@ -133,6 +142,13 @@ func HistoryChannelUpdate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+		return
+	}
 	var req corebridge.HistoryChannelInput
 	if err := c.BindAndValidate(&req); err != nil {
 		response.BadRequest(c, err.Error())
@@ -152,6 +168,13 @@ func HistoryChannelUpdate(ctx context.Context, c *app.RequestContext) {
 func HistoryChannelDelete(ctx context.Context, c *app.RequestContext) {
 	id, ok := histsyncChannelID(c)
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().DeleteHistoryChannel(ctx, id); err != nil {
@@ -185,6 +208,13 @@ func HistoryTargetCreate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+		return
+	}
 	var req corebridge.HistoryTargetInput
 	if err := c.BindAndValidate(&req); err != nil {
 		response.BadRequest(c, err.Error())
@@ -208,6 +238,13 @@ func HistoryTargetCreate(ctx context.Context, c *app.RequestContext) {
 func HistoryTargetUpdate(ctx context.Context, c *app.RequestContext) {
 	id, ok := histsyncID(c, "id")
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForHistoryTarget(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req corebridge.HistoryTargetInput
@@ -236,6 +273,13 @@ func HistoryTargetUpdate(ctx context.Context, c *app.RequestContext) {
 func HistoryTargetDelete(ctx context.Context, c *app.RequestContext) {
 	id, ok := histsyncID(c, "id")
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForHistoryTarget(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().DeleteHistoryTarget(ctx, id); err != nil {
@@ -281,6 +325,13 @@ func HistoryChannelResolve(ctx context.Context, c *app.RequestContext) {
 func HistoryChannelApply(ctx context.Context, c *app.RequestContext) {
 	id, ok := histsyncChannelID(c)
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	out, err := GetSyncService().HistoryApply(ctx, id)
@@ -352,6 +403,13 @@ func HistoryChannelPush(ctx context.Context, c *app.RequestContext) {
 			return
 		}
 	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+		return
+	}
 	out, err := GetSyncService().HistoryPushWithOptions(ctx, id, corebridge.HistoryPushOptions{
 		Force: req.ForcePush,
 		// 批准者:角色已判定为 admin,这里把操作人记下来(core 只认「有人批准过」)。
@@ -410,6 +468,18 @@ type historyRollbackReq struct {
 func HistoryRunRollback(ctx context.Context, c *app.RequestContext) {
 	id, ok := histsyncID(c, "id")
 	if !ok {
+		return
+	}
+	run, err := GetSyncService().GetHistoryRun(ctx, id)
+	if err != nil || run == nil {
+		lookupFailed(c, "history run", err)
+		return
+	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, run.ChannelID)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionManage, projectID, "history-run", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req historyRollbackReq
@@ -473,6 +543,13 @@ func HistoryOverrideSet(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
+		return
+	}
 	var req corebridge.HistoryOverrideInput
 	if err := c.BindAndValidate(&req); err != nil {
 		response.BadRequest(c, err.Error())
@@ -496,6 +573,18 @@ func HistoryOverrideSet(ctx context.Context, c *app.RequestContext) {
 func HistoryOverrideDelete(ctx context.Context, c *app.RequestContext) {
 	id, ok := histsyncID(c, "id")
 	if !ok {
+		return
+	}
+	ov, err := GetSyncService().History().GetHistoryOverride(ctx, id)
+	if err != nil || ov == nil {
+		lookupFailed(c, "history override", err)
+		return
+	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, ov.ChannelID)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-override", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	if err := GetSyncService().DeleteHistoryOverride(ctx, id); err != nil {
@@ -559,6 +648,13 @@ func HistoryTargetRotate(ctx context.Context, c *app.RequestContext) {
 	if !ok {
 		return
 	}
+	projectID, ok := projectIDForHistoryTarget(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-target", strconv.FormatUint(uint64(id), 10)) {
+		return
+	}
 	var req historyCredentialReq
 	if err := c.BindAndValidate(&req); err != nil {
 		response.BadRequest(c, err.Error())
@@ -607,6 +703,13 @@ type historySyncReq struct {
 func HistorySync(ctx context.Context, c *app.RequestContext) {
 	id, ok := histsyncChannelID(c)
 	if !ok {
+		return
+	}
+	projectID, ok := projectIDForHistoryChannel(ctx, c, id)
+	if !ok {
+		return
+	}
+	if !RequireProject(c, authz.ActionWrite, projectID, "history-channel", strconv.FormatUint(uint64(id), 10)) {
 		return
 	}
 	var req historySyncReq

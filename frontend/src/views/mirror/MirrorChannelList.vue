@@ -57,16 +57,23 @@ import { message } from 'ant-design-vue'
 import { PlusOutlined, ArrowRightOutlined } from '@ant-design/icons-vue'
 import { useMirrorChannelsQuery } from '@/composables/useMirror'
 import type { MirrorChannel } from '@/api/mirror'
+import { useProjectStore } from '@/stores/project'
 import ChannelFormDrawer from './components/ChannelFormDrawer.vue'
 import PageHeader from '@/components/common/PageHeader.vue'
 
 const router = useRouter()
+const projectStore = useProjectStore()
 const modeFilter = ref('')
 const showCreate = ref(false)
 
 const { data, isLoading } = useMirrorChannelsQuery()
 const channels = computed(() =>
-  (data.value || []).filter((ch: MirrorChannel) => !modeFilter.value || ch.mode === modeFilter.value),
+  (data.value || []).filter((ch: MirrorChannel) => {
+    if (modeFilter.value && ch.mode !== modeFilter.value) return false
+    // 顶栏项目切换器：0=全部项目。
+    if (projectStore.currentId && ch.projectId !== projectStore.currentId) return false
+    return true
+  }),
 )
 
 function goDetail(id: number) {

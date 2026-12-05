@@ -1,7 +1,7 @@
-# 项目作用域与授权（企业化 E2-P1）
+# 项目作用域与授权（企业化 E2-P1/P2）
 
-> 状态：**E2-P1 已实现（工作树，待发版）**（2026-12-05）。前置：`identity-and-access-design.md`（E1 已发布 core v0.68.0 / 壳 v3.17.0）。
-> 范围：E2-P1「项目边界 + 用户组/授权 + 任务/仓库写操作同源鉴权」。镜像/历史通道、Webhook、MCP/AI 的资源级鉴权在 E2-P2 接同一 `Decide`。
+> 状态：**E2-P1 + E2-P2 已实现（工作树，待发版）**（2026-12-05）。前置：`identity-and-access-design.md`（E1 已发布 core v0.68.0 / 壳 v3.17.0）。
+> 范围：项目边界 + 用户组/授权 + 任务/仓库/镜像/历史/Webhook 写操作以及 MCP/AI 工具的同源 `Decide`。资源搬迁、项目归档写冻结等在后续补。
 
 ## 1. 目标
 
@@ -94,7 +94,29 @@ shell：
   列表 `project_id=2` 只返回 A；`authz.deny` 审计记录 actor/project/action。
 - 浏览器 smoke：项目与授权页、顶栏切换项目后任务列表收窄到单项目。
 
-## 8. E2-P2 待接
+## 8. E2-P2 实现（镜像/历史/Webhook/MCP/AI）
 
-- Mirror/History/Webhook handler 与 MCP/AI 工具层改用同一个 `Decide`（当前仅落 `project_id`，默认归属，不声称已隔离）。
+- 镜像中心：创建通道按请求 `project_id`；删除/执行/验证/目标改删测按通道（或目标所属通道）的
+  `project_id` 调 `RequireProject(write)`。
+- 历史同步：创建按请求 `project_id`；改删通道、目标、apply/push/sync、裁决写入/撤销、
+  凭据轮换按通道项目判权；回滚按 `manage`（全局 admin 或项目 admin）。
+- Webhook：规则跟随仓库项目（创建/更新/删除/事件重试都先解析仓库 `project_id`）。
+- 路由层新增 `ProjectWriteGuard`：全局写角色或持有任意项目角色可进入 handler；
+  精确项目判定仍在 handler（资源 project_id 只有加载后才知道）。回滚不再挂全局 `AdminGuard`。
+- MCP/AI 工具：`dangerGuardProject` 在确认/预审批之前按资源 project_id 走同一 `Decide` ——
+  `run_task` / `retry_sync_run` / `rebuild_task` / `sync_histsync_channel` /
+  `set_histsync_override` / `rotate_history_target_credential` / `test_repo_connection`。
+  全局 role 闸门保留给平台级危险工具（DR、记忆、权限模式、平台连通性）。
+- `HistoryChannelDTO` 下发 `project_id`；镜像通道沿用 `projectId`；Webhook 规则 DTO 增加 `project_id`。
+
+已验证（临时 sqlite + 真机 HTTP）：
+- 历史通道：admin 在 B 建通道；A-operator 改 B `403`、B-operator 改 B `200`、A-operator 建 A `200`。
+- Webhook 规则：B 项目仓库的规则，A-operator 改/删 `403`、B-operator 改 `200`，库内 `project_id=3`。
+- 镜像通道：A-operator 删 B 通道 `403`、B-operator `200`。
+- 工具层：项目 operator 只触发本项目任务/通道；其它项目与全局 readonly 无项目授权均 `forbidden`。
+- `authz.deny` 审计包含 history-channel / task 等资源与 actor/project/action。
+
+## 9. 后续
+
 - 资源搬迁 API、项目归档后的写冻结、项目级审计报表。
+- 前端镜像通道已接入项目选择与顶栏过滤；历史同步/Webhook 无独立前端页面，CLI 直接使用项目参数。

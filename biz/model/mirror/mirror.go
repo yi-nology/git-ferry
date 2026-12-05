@@ -520,10 +520,12 @@ func (p *MirrorTargetReq) String() string {
 }
 
 type CreateMirrorChannelReq struct {
-	Name    string             `thrift:"name,1" form:"name" json:"name" query:"name"`
-	Mode    string             `thrift:"mode,2" form:"mode" json:"mode" query:"mode"`
-	RepoKey string             `thrift:"repoKey,3" form:"repoKey" json:"repoKey" query:"repoKey"`
-	Targets []*MirrorTargetReq `thrift:"targets,4,default,list<MirrorTargetReq>" form:"targets" json:"targets" query:"targets"`
+	// ProjectID 项目归属（E2）；0=默认项目。
+	ProjectID uint               `thrift:"projectId,6" form:"project_id" json:"project_id" query:"project_id"`
+	Name      string             `thrift:"name,1" form:"name" json:"name" query:"name"`
+	Mode      string             `thrift:"mode,2" form:"mode" json:"mode" query:"mode"`
+	RepoKey   string             `thrift:"repoKey,3" form:"repoKey" json:"repoKey" query:"repoKey"`
+	Targets   []*MirrorTargetReq `thrift:"targets,4,default,list<MirrorTargetReq>" form:"targets" json:"targets" query:"targets"`
 	// 痕迹清理规则:发布前把内容里的内网痕迹清掉。
 	// 身份改写只管 module path;内网 registry / 部署代号 / 令牌
 	// 原样进公开 module 就是泄漏。

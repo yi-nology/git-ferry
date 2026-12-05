@@ -188,12 +188,12 @@ func TestGoldenJSONShape(t *testing.T) {
 		{
 			name: "RuleInfo",
 			got:  ToRuleInfo(goldenRule()),
-			want: `{"id":61,"name":"Rule","repo_key":"repo-key","event_type":"push","branch_pattern":"main","action":"sync","sync_task_keys":"t1,t2","min_interval":60,"enabled":true,"description":"desc","created_at":"2024-05-17 08:30:15"}`,
+			want: `{"id":61,"name":"Rule","repo_key":"repo-key","project_id":0,"event_type":"push","branch_pattern":"main","action":"sync","sync_task_keys":"t1,t2","min_interval":60,"enabled":true,"description":"desc","created_at":"2024-05-17 08:30:15"}`,
 		},
 		{
 			name: "RuleInfoZero",
 			got:  ToRuleInfo(&model.WebhookRule{}),
-			want: `{"id":0,"name":"","repo_key":"","event_type":"","branch_pattern":"","action":"","sync_task_keys":"","min_interval":0,"enabled":false,"description":"","created_at":"0001-01-01 00:00:00"}`,
+			want: `{"id":0,"name":"","repo_key":"","project_id":0,"event_type":"","branch_pattern":"","action":"","sync_task_keys":"","min_interval":0,"enabled":false,"description":"","created_at":"0001-01-01 00:00:00"}`,
 		},
 		{
 			name: "EventInfo",
