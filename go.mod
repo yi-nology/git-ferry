@@ -13,23 +13,24 @@ require (
 	github.com/hertz-contrib/requestid v1.1.0
 	github.com/hertz-contrib/sse v0.1.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/oagentkit/agent v0.17.0
-	github.com/oagentkit/guardx v0.30.0
-	github.com/oekit/authx v0.14.0
-	github.com/oekit/bootstrap v0.7.15
-	github.com/oekit/concurrency v0.40.0
-	github.com/oekit/core v0.18.0
-	github.com/oekit/hertz v0.14.2
-	github.com/oekit/logx v0.12.1
+	github.com/oagentkit/agent v0.17.1
+	github.com/oagentkit/guardx v0.30.1
+	github.com/oekit/authx v0.17.1
+	github.com/oekit/bootstrap v0.9.1
+	github.com/oekit/concurrency v0.43.1
+	github.com/oekit/core v0.22.0
+	github.com/oekit/hertz v0.19.2
+	github.com/oekit/hertz/render v0.1.2
+	github.com/oekit/logx v0.14.0
 	github.com/oekit/metrics v0.4.3
-	github.com/oekit/pkg v0.61.5
+	github.com/oekit/pkg v0.70.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yi-nology/git-ferry-core v0.68.1-0.20261205183120-4ec51bf4657b
-	github.com/yi-nology/go-git-platform v1.2.0
+	github.com/yi-nology/git-ferry-core v0.68.1-0.20261205195101-ee8fca49ea2e
+	github.com/yi-nology/go-git-platform v1.3.0
 	github.com/yi-nology/goagent-kernel v0.80.0
 	github.com/yi-nology/goagent-runtime v0.10.0
 	golang.org/x/time v0.16.0
@@ -85,9 +86,9 @@ require (
 	github.com/go-openapi/swag/stringutils v0.29.2 // indirect
 	github.com/go-openapi/swag/typeutils v0.29.2 // indirect
 	github.com/go-openapi/swag/yamlutils v0.29.2 // indirect
-	github.com/go-sql-driver/mysql v1.10.2 // indirect
+	github.com/go-sql-driver/mysql v1.11.0 // indirect
 	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
-	github.com/golang-jwt/jwt/v5 v5.3.1 // indirect
+	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
 	github.com/google/go-github/v93 v93.0.0 // indirect
 	github.com/google/go-querystring v1.2.0 // indirect
@@ -115,11 +116,14 @@ require (
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/next-bin/go-gitee v0.0.0-20260521141902-36ce436eee18 // indirect
 	github.com/nikolalohinski/gonja v1.5.3 // indirect
-	github.com/oekit/gormx v0.15.3 // indirect
-	github.com/oekit/middleware v0.23.0 // indirect
-	github.com/oekit/redisx v0.16.8 // indirect
-	github.com/oekit/registry v0.8.3 // indirect
-	github.com/oekit/tracing v0.4.9 // indirect
+	github.com/oekit/core/transport/hertzbridge v0.1.1 // indirect
+	github.com/oekit/gormx v0.16.2 // indirect
+	github.com/oekit/middleware v0.28.0 // indirect
+	github.com/oekit/redisx v0.19.0 // indirect
+	github.com/oekit/registry v0.11.3 // indirect
+	github.com/oekit/tracing v0.5.1 // indirect
+	github.com/oekit/tracing/gormotel v0.1.0 // indirect
+	github.com/oekit/tracing/redisotel v0.1.0 // indirect
 	github.com/oklog/ulid/v2 v2.1.2 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect

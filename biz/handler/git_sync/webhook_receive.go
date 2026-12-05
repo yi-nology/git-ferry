@@ -78,8 +78,10 @@ func (l *ipRateLimiter) allowAt(key string, at time.Time, n int) bool {
 }
 
 // Close 停止限流器的后台回收 goroutine(可重复调用)。
+// oekit/concurrency ≥v0.43 的 KeyedMutex.Close 需要 ctx(等待在途清理);
+// 关停路径没有请求上下文,用 Background。
 func (l *ipRateLimiter) Close() {
-	l.keyed.Close()
+	_ = l.keyed.Close(context.Background())
 }
 
 var (
