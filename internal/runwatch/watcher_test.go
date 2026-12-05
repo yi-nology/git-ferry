@@ -2,7 +2,10 @@ package runwatch
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -10,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/yi-nology/git-ferry/internal/corebridge"
+	"github.com/yi-nology/git-ferry/internal/notify"
 )
 
 type fakeSvc struct {
@@ -146,8 +150,9 @@ func TestWatcher_PruneMaps(t *testing.T) {
 
 type eventSvc struct {
 	fakeSvc
-	mu  sync.Mutex
-	sub func(corebridge.RunEvent)
+	mu      sync.Mutex
+	sub     func(corebridge.RunEvent)
+	durable func(corebridge.RunEvent) error
 }
 
 func (e *eventSvc) SubscribeRuns(fn func(corebridge.RunEvent)) func() {
@@ -157,10 +162,23 @@ func (e *eventSvc) SubscribeRuns(fn func(corebridge.RunEvent)) func() {
 	return func() {}
 }
 
+func (e *eventSvc) SubscribeRunsDurable(_ string, fn func(corebridge.RunEvent) error) func() {
+	e.mu.Lock()
+	e.durable = fn
+	e.mu.Unlock()
+	return func() {}
+}
+
 func (e *eventSvc) handler() func(corebridge.RunEvent) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	return e.sub
+}
+
+func (e *eventSvc) durableHandler() func(corebridge.RunEvent) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.durable
 }
 
 // TestWatcher_EventMode_Retries 完成事件直达：失败触发 auto_retry，成功不触发。
@@ -208,6 +226,40 @@ func TestWatcher_EventMode_Retries(t *testing.T) {
 	svc.mu.Lock()
 	assert.Len(t, svc.called, 1, "冷却期内不应重复重跑")
 	svc.mu.Unlock()
+}
+
+// TestWatcher_EventMode_NoDuplicateNotify 回归(P1):event 模式下 legacy
+// 订阅只做指标/心跳/自动补偿,渠道通知由持久消费者唯一发送 —— 同一
+// 运行不得通知两次。
+func TestWatcher_EventMode_NoDuplicateNotify(t *testing.T) {
+	var hits int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		atomic.AddInt32(&hits, 1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	n := notify.New(&notify.Config{Ntfy: []notify.NtfyConfig{{URL: srv.URL}}})
+	svc := &eventSvc{fakeSvc: fakeSvc{tasks: []*corebridge.SyncTask{{Key: "t1"}}}}
+	w := New(svc, n, nil, Config{Mode: ModeEvent, Retry: RetryConfig{MaxAutoRetries: 0}})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	w.Start(ctx)
+
+	require.Eventually(t, func() bool {
+		return svc.handler() != nil && svc.durableHandler() != nil
+	}, time.Second, 5*time.Millisecond, "Start 后应完成两路订阅")
+
+	end := time.Now()
+	ev := corebridge.RunEvent{TaskKey: "t1", Run: &corebridge.SyncRun{
+		ID: 9, TaskKey: "t1", Status: "failed", TriggerSource: "manual",
+		ErrorMessage: "boom", EndTime: &end,
+	}}
+	svc.handler()(ev)                            // legacy 快速路径(指标/心跳/补偿)
+	require.NoError(t, svc.durableHandler()(ev)) // 持久消费者(唯一通知入口)
+	time.Sleep(300 * time.Millisecond)           // NotifyRun 异步发送窗口
+
+	assert.Equal(t, int32(1), atomic.LoadInt32(&hits), "同一运行只允许一次渠道通知")
 }
 
 // TestWatcher_PollModeStillWorks 显式指定 poll 模式仍走轮询路径。
