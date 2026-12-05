@@ -78,6 +78,7 @@
           <a-tag :color="platformDisplayConfig[repo.platform]?.color || '#8C8C8C'" class="repo-card__platform-tag">
             {{ platformDisplayConfig[repo.platform]?.name || repo.platform }}
           </a-tag>
+          <a-tag class="repo-card__platform-tag">{{ projectName(repo.project_id) }}</a-tag>
         </div>
 
         <div class="repo-card__body">
@@ -558,6 +559,11 @@ function handlePlatformConfigSelect(platformId: string) {
 function goToPlatformSettings() {
   dialogVisible.value = false
   router.push('/settings/platforms')
+}
+
+function projectName(id?: number): string {
+  if (!id) return '默认项目'
+  return projectStore.projects.find((p) => p.id === id)?.name || `#${id}`
 }
 
 function buildParams() {

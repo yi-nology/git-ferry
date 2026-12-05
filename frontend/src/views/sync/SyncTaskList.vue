@@ -109,6 +109,9 @@
         <template v-if="column.key === 'name'">
           <span class="task-name">{{ record.name }}</span>
         </template>
+        <template v-if="column.key === 'project'">
+          <a-tag>{{ projectName(record.project_id) }}</a-tag>
+        </template>
         <template v-if="column.key === 'repos'">
           <div class="repo-pair">
             <span class="repo-key">{{ getRepoName(record.source_repo_key) }}</span>
@@ -402,6 +405,7 @@ const failedCount = computed(() => taskStats.value.failed)
 // -- Columns --
 const columns = [
   { title: '任务名称', key: 'name', dataIndex: 'name', width: 180, ellipsis: true },
+  { title: '项目', key: 'project', width: 120 },
   { title: '仓库', key: 'repos', width: 260 },
   { title: '分支', key: 'branches', width: 180 },
   { title: '模式', key: 'mode', width: 90, align: 'center' as const },
@@ -432,6 +436,11 @@ const repoNameMap = computed(() => {
 })
 function getRepoName(key: string): string {
   return repoNameMap.value.get(key) || key.substring(0, 8) + '...'
+}
+
+function projectName(id?: number): string {
+  if (!id) return '默认项目'
+  return projectStore.projects.find((p) => p.id === id)?.name || `#${id}`
 }
 
 function buildParams() {
