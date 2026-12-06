@@ -2,6 +2,19 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.19.1] - 2026-12-06
+
+### Fixed
+
+- 依赖 core `v0.70.0` → `v0.70.1`（滚动升级修复）：
+  - 优雅停机时在途作业由 `ExecutionJobRepository.Release` 放回 pending 且
+    立即可认领，不写 failed 终态（升级窗口内不丢触发）；`attempt` 不增，
+    不烧毒丸预算。
+  - `Complete`/`Reschedule`/尝试历史改用非取消写 ctx，修复停机时作业
+    收尾写库失败、停在 claimed 等 5 分钟租约过期的问题。
+  - 真实 MySQL 双实例演练：A(ver=1) 停机释放 → B(ver=3) 立即接管完成；
+    A 的收尾/租约断言全部失锁。
+
 ## [v3.19.0] - 2026-12-06
 
 ### Changed
