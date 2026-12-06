@@ -2,6 +2,22 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.19.0] - 2026-12-06
+
+### Changed
+
+- 依赖 core `v0.69.0` → `v0.70.0`（R1 可靠性批次）：
+  - Push 端到端 fencing：远端 ref/tag 写入前后做租约断言；写前失锁不触碰
+    远端，写后失锁即使 push 成功也判本次执行失败。
+  - `RequireSignedManifest` + `backup_signature_dir`：恢复要求清单已签名，
+    且分离签名证据与清单哈希绑定一致（两个开关默认关闭）。
+  - 真实 MySQL/Git/RTT 容量基线与签名恢复演练（core 侧 integration）。
+- 连带 `go-git` v5.19.3 → v5.19.4（core 依赖图）。
+
+### Compatibility
+
+- 升级顺序：先 core v0.70.0，再本壳；两个新备份开关默认关闭，存量行为不变。
+
 ## [v3.18.0] - 2026-12-06
 
 ### Added
