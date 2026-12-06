@@ -2,6 +2,20 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.21.0] - 2026-12-06
+
+### Changed
+
+- 依赖 core `v0.71.0` → `v0.72.0`（技术债 TD-5/6/7/9/11）：
+  - 备份签名密钥支持文件挂载（`backup_sign_key_file`，优先于内联配置；
+    文件读取失败或为空时 fail-closed）。
+  - DB 时钟偏差指标 `gitferry_db_clock_skew_seconds`（>5s 告警日志，
+    不改变 `/health` 结果）。
+  - RPO 报告 bundle 列表 10s 缓存，清理路径主动失效。
+  - 尝试历史新增 `task_key`（migration v24 回填），作业清理后仍可按任务查询。
+  - 轮转/保留清理/保护期/legal_hold 统一清理判据；`backup_keep` 与
+    `backup_retention_days` 同时配置时取更严者。
+
 ## [v3.20.0] - 2026-12-06
 
 ### Changed
