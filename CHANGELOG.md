@@ -2,11 +2,11 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
-## [Unreleased]
+## [v3.18.0] - 2026-12-06
 
 ### Added
 
-- **企业化 E2-P1/P2：项目作用域与授权**（依赖 core 下一版本，migration v21）
+- **企业化 E2-P1/P2：项目作用域与授权**（依赖 core v0.69.0，migration v21）
   - `authz.Principal.Projects` + 单点 `Decide(global, projects, action, projectID)`；
     会话/OIDC/DB API Key 认证时加载有效项目角色，登录与 `/auth/me` 下发。
   - 任务/仓库、镜像通道/目标、历史通道/目标/执行/裁决/回滚、Webhook 规则/事件重试
@@ -28,7 +28,7 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
   - 前端：顶栏项目切换器、任务/仓库/镜像项目过滤、创建表单项目选择、
     「项目与授权」页面（项目/用户组/成员/授权）。
 
-- **企业化 E3：审批职责分离与访问复核**（依赖 core 下一版本，migration v22）
+- **企业化 E3：审批职责分离与访问复核**（依赖 core v0.69.0，migration v22）
   - 强推审批记录申请人（`requested_by`）；申请人自行批准返回 `403`
     （core `ErrForcePushSelfApproval`）；执行器自动请求记为 `system:executor`。
   - 新端点 `GET /api/v1/ops/access-review`（仅全局 admin，只读）：
@@ -43,10 +43,24 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
     拒绝 CSV 导出）与「强推审批」页签（待审/已放行/已用掉/已撤销过滤，
     手工申请、批准/撤销；申请人自批按钮禁用并提示职责分离）。
 
+### Fixed
+
+- **运行完成通知重复发送**：event 模式下 legacy 订阅与持久消费者同时向渠道
+  发送通知。现在事件模式的渠道通知只由持久消费者发送（失败进退避重试），
+  legacy 订阅保留指标、心跳与失败自动补偿职责；poll 模式行为不变。
+
+### Changed
+
+- 依赖升级：core `v0.68.0` → `v0.69.0`；oekit 矩阵（core v0.22、pkg v0.70、
+  hertz v0.19.2、concurrency v0.43.1、redisx v0.19 等）、oagentkit 七模块
+  补丁升级、go-git-platform v1.3.0。
+- 适配 `oekit/concurrency ≥v0.43` 的 `KeyedMutex.Close(ctx)` 签名：限流器
+  关停路径内部传入 Background，对外保持无参契约。
+
 ### Compatibility
 
 - 存量任务/仓库迁移后归入 `default`；全局 admin/operator 仍可写所有项目。
-- 升级顺序：先 core（E2 migration v21），再本壳。
+- 升级顺序：先 core v0.69.0（migration v21/v22），再本壳。
 
 ## [v3.17.0] - 2026-12-05
 
