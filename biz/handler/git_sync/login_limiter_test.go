@@ -1,6 +1,7 @@
 package git_sync
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
@@ -43,4 +44,29 @@ func TestLoginLimiterIPWindow(t *testing.T) {
 	require.False(t, LoginAllowed("other", "9.9.9.9"), "per-IP window must block other usernames too")
 	now = now.Add(time.Minute)
 	require.True(t, LoginAllowed("other", "9.9.9.9"), "new minute resets IP window")
+}
+
+// TestLoginLimiterSharedAcrossReplicas 清空进程内状态后仍被拦 ⇒ 判定来自
+// DB 共享存储(core login_throttles),不是本地 map。多副本部署下攻击者
+// 按副本分摊尝试不能再绕过。
+func TestLoginLimiterSharedAcrossReplicas(t *testing.T) {
+	ctx := context.Background()
+	ResetLoginLimiter()
+	t.Cleanup(ResetLoginLimiter)
+
+	const user, ip = "shared-throttle-user", "203.0.113.77"
+	for i := 0; i < 5; i++ {
+		LoginFailedShared(ctx, user, ip)
+	}
+	// 模拟"另一个副本":本地 buckets 清空,共享 DB 状态仍在。
+	ResetLoginLimiter()
+	allowed, retryAfter := LoginAllowedShared(ctx, user, ip)
+	require.False(t, allowed, "本地状态清空后仍拒绝 ⇒ 判定来自 DB 共享限流")
+	require.Greater(t, retryAfter, time.Duration(0))
+
+	// 成功登录跨副本清零。
+	LoginSucceededShared(ctx, user, ip)
+	ResetLoginLimiter()
+	allowed, _ = LoginAllowedShared(ctx, user, ip)
+	require.True(t, allowed, "成功登录必须清零共享退避状态")
 }
