@@ -142,7 +142,15 @@ func Login(ctx context.Context, c *app.RequestContext) {
 		return
 	}
 	ip := c.ClientIP()
-	if !LoginAllowed(req.Username, ip) {
+	allowed, retryAfter := LoginAllowedShared(ctx, req.Username, ip)
+	if !allowed {
+		if retryAfter > 0 {
+			secs := int(retryAfter.Seconds())
+			if secs < 1 {
+				secs = 1
+			}
+			c.Header("Retry-After", strconv.Itoa(secs))
+		}
 		RecordLoginAudit(c, req.Username, 0, "failed", "rate_limited")
 		response.Biz(c, response.NewBizError(429, "too many attempts, try later"))
 		return
@@ -154,12 +162,12 @@ func Login(ctx context.Context, c *app.RequestContext) {
 	}
 	u, err := svc.Auth().Authenticate(ctx, req.Username, req.Password)
 	if err != nil {
-		LoginFailed(req.Username, ip)
+		LoginFailedShared(ctx, req.Username, ip)
 		RecordLoginAudit(c, req.Username, 0, "failed", "invalid_credentials")
 		response.Biz(c, response.NewBizError(401, "invalid credentials"))
 		return
 	}
-	LoginSucceeded(req.Username, ip)
+	LoginSucceededShared(ctx, req.Username, ip)
 	token, sess, err := svc.Auth().CreateSession(ctx, u.ID, ip,
 		string(c.GetHeader("User-Agent")), authRuntime.IdleTTL, authRuntime.AbsoluteTTL)
 	if err != nil {
