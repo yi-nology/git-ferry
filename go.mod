@@ -17,7 +17,7 @@ require (
 	github.com/oagentkit/guardx v0.30.1
 	github.com/oekit/authx v0.17.1
 	github.com/oekit/bootstrap v0.9.1
-	github.com/oekit/concurrency v0.43.2
+	github.com/oekit/concurrency v0.44.0
 	github.com/oekit/core v0.22.0
 	github.com/oekit/hertz v0.19.2
 	github.com/oekit/hertz/render v0.1.2
@@ -29,8 +29,8 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yi-nology/git-ferry-core v0.74.0
-	github.com/yi-nology/go-git-platform v1.6.0
+	github.com/yi-nology/git-ferry-core v0.75.0
+	github.com/yi-nology/go-git-platform v1.7.0
 	github.com/yi-nology/goagent-kernel v0.80.0
 	github.com/yi-nology/goagent-runtime v0.10.0
 	golang.org/x/time v0.16.0
