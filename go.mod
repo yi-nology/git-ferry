@@ -17,20 +17,20 @@ require (
 	github.com/oagentkit/guardx v0.30.1
 	github.com/oekit/authx v0.17.1
 	github.com/oekit/bootstrap v0.9.1
-	github.com/oekit/concurrency v0.43.1
+	github.com/oekit/concurrency v0.43.2
 	github.com/oekit/core v0.22.0
 	github.com/oekit/hertz v0.19.2
 	github.com/oekit/hertz/render v0.1.2
-	github.com/oekit/logx v0.14.0
+	github.com/oekit/logx v0.15.0
 	github.com/oekit/metrics v0.4.3
-	github.com/oekit/pkg v0.70.0
+	github.com/oekit/pkg v0.71.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yi-nology/git-ferry-core v0.73.0
-	github.com/yi-nology/go-git-platform v1.3.0
+	github.com/yi-nology/git-ferry-core v0.74.0
+	github.com/yi-nology/go-git-platform v1.6.0
 	github.com/yi-nology/goagent-kernel v0.80.0
 	github.com/yi-nology/goagent-runtime v0.10.0
 	golang.org/x/time v0.16.0
@@ -150,7 +150,7 @@ require (
 	github.com/yargevad/filepathx v1.0.0 // indirect
 	github.com/yi-nology/go-gitcode v0.18.0 // indirect
 	github.com/yi-nology/go-gongfeng v0.6.0 // indirect
-	gitlab.com/gitlab-org/api/client-go/v3 v3.57.0 // indirect
+	gitlab.com/gitlab-org/api/client-go/v3 v3.59.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.47.0 // indirect
 	go.opentelemetry.io/otel/log v1.47.0 // indirect
