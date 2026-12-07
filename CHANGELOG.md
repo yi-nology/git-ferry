@@ -2,6 +2,16 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.25.0] - 2026-12-07
+
+### Changed
+
+- 依赖 core `v0.75.0` → `v0.76.0`、`go-git-platform` `v1.7.0` → `v1.8.1`：
+  - **多分支逐 ref 条件强推**：所有目标分支的推送前 SHA 已知且后端支持
+    多 ref lease（native）时，一次 push 逐 ref 使用 `--force-with-lease`；
+    任一远端 ref 期间被推进 ⇒ 整体拒绝。gogit 或 SHA 未知时退回 `--force`。
+  - SDK v1.8.1 为 v1.8.0 的 lint 修复（功能一致）。
+
 ## [v3.24.0] - 2026-12-07
 
 ### Changed
