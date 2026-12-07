@@ -692,6 +692,7 @@ func addCustomPaths(paths, schemas map[string]any) {
 		{"/api/v1/ops/policy-evaluations", "策略评估留痕审计"},
 		{"/api/v1/ops/deliveries/health", "投递闭环健康(pending/exhausted/stalled)"},
 		{"/api/v1/ops/run-attempts", "运行尝试历史(按 run 反查)"},
+		{"/api/v1/ops/task-attempts", "按任务聚合的尝试历史(作业清理后仍可查)"},
 		{"/api/v1/ops/distribution", "分发组列表"},
 		{"/api/v1/ops/distribution/status", "分发组聚合状态(一次返回全组)"},
 		{"/api/v1/ops/backup-manifest/verify", "冷备完整性校验"},

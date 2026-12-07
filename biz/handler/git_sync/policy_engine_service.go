@@ -194,3 +194,24 @@ func RunAttempts(ctx context.Context, c *app.RequestContext) {
 	}
 	response.Success(c, attempts)
 }
+
+// TaskAttempts GET /api/v1/ops/task-attempts?task=&limit=
+// 按任务聚合尝试历史(TD-9):作业本体清理后仍可查(毒丸 run_id 为空也能查)。
+func TaskAttempts(ctx context.Context, c *app.RequestContext) {
+	taskKey := c.Query("task")
+	if taskKey == "" {
+		response.BadRequest(c, "task is required")
+		return
+	}
+	svc, ok := requireSyncService(c)
+	if !ok {
+		return
+	}
+	limit := convert.Str2Int(c.Query("limit"), 0)
+	attempts, err := svc.ListTaskAttempts(ctx, taskKey, limit)
+	if err != nil {
+		response.InternalError(c, err.Error())
+		return
+	}
+	response.Success(c, attempts)
+}

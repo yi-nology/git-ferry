@@ -8627,6 +8627,19 @@
         ]
       }
     },
+    "/api/v1/ops/task-attempts": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Success"
+          }
+        },
+        "summary": "按任务聚合的尝试历史(作业清理后仍可查)",
+        "tags": [
+          "Ops"
+        ]
+      }
+    },
     "/api/v1/ops/templates": {
       "get": {
         "responses": {
