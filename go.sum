@@ -445,12 +445,16 @@ github.com/yi-nology/git-ferry-core v0.74.0 h1:+bdwXB417PyKXfBmCtpFi2g7uDnkIcb2G
 github.com/yi-nology/git-ferry-core v0.74.0/go.mod h1:O98BZ5AbTm5iM5WEDtKaOZNAIAvX7G7CiHx3pj/Mu1g=
 github.com/yi-nology/git-ferry-core v0.75.0 h1:hknRoTB8GDFlXFZom1G0EW80YEHVaA1f6iTuPkZnBAU=
 github.com/yi-nology/git-ferry-core v0.75.0/go.mod h1:XpvyGaVBhZHngQx+W2f4EuW6WAzcbdab+7fhS5Ulb0I=
+github.com/yi-nology/git-ferry-core v0.76.0 h1:QTzsBsB8TxUlbvU8cGMgFj2tjM24gGaSVjHbYUR8unM=
+github.com/yi-nology/git-ferry-core v0.76.0/go.mod h1:GMB68KvyZ6z6DI75B6tkhPuctQELlWqjGHKO5ZeqqDM=
 github.com/yi-nology/go-git-platform v1.3.0 h1:Z+xhcespMF0yW+cAf1UR34akUU7w+jftB4Lr86CDPpM=
 github.com/yi-nology/go-git-platform v1.3.0/go.mod h1:KWO7fRG0vStjl4bPu3hwdoscWHHqVAWsACzDXu9GB6c=
 github.com/yi-nology/go-git-platform v1.6.0 h1:nzcQr9zO8EpX3vFptGdU3/1FE+3sTAc1VEUe3tLjejA=
 github.com/yi-nology/go-git-platform v1.6.0/go.mod h1:3VDVtNy4BpUxwsFhPtniGrl834zG+7KToka6hME7ANo=
 github.com/yi-nology/go-git-platform v1.7.0 h1:AlBe4VjyTbQP1f6gYKIxjBwDe9QvrZHm/YyX7yWdxmY=
 github.com/yi-nology/go-git-platform v1.7.0/go.mod h1:N6jooiawROg4xUncpI23mmIdTO/VgU/fan/sAR1qZCA=
+github.com/yi-nology/go-git-platform v1.8.1 h1:YxM4U+KbkyiJ4CQ4N08L+Tsl/XblWH0M0uSF+T7Gijo=
+github.com/yi-nology/go-git-platform v1.8.1/go.mod h1:N6jooiawROg4xUncpI23mmIdTO/VgU/fan/sAR1qZCA=
 github.com/yi-nology/go-gitcode v0.18.0 h1:86tWK79L+lGOoyf1AoKhYouqXeb26SPvcKI3T1gfPBs=
 github.com/yi-nology/go-gitcode v0.18.0/go.mod h1:7WUskajsH/fvcIA9wqoQVLeOL+E7pL/8SbBOhDgxFkc=
 github.com/yi-nology/go-gongfeng v0.6.0 h1:REX6mLPjGCyvX+HCiKWzc80QXNPeTWSgtgq9+tDe8kw=
