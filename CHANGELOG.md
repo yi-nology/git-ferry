@@ -2,6 +2,20 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.27.0] - 2026-12-07
+
+### Added
+
+- **按任务聚合的尝试历史**：新增
+  `GET /api/v1/ops/task-attempts?task=<key>&limit=<n>`（TD-9）——尝试行带
+  冗余 `task_key`，作业本体 7 天清理后仍可按任务查看；毒丸路径 `run_id`
+  为空也能查。OpenAPI paths=178。
+
+### Changed
+
+- 依赖 core `v0.77.0` → `v0.78.0`：同能力 + 冷备成功后 RPO 缓存立即失效
+  （新 bundle 下一次 RPO 调用即可见）。
+
 ## [v3.26.0] - 2026-12-07
 
 ### Changed

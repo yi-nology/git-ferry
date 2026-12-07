@@ -193,6 +193,8 @@ func CustomizedRegister(r *server.Hertz) {
 	ops.POST("/deliveries/reset-exhausted", git_sync.WriteGuard(), git_sync.ResetExhaustedDeliveries)
 	// 运行尝试历史(#64;core ListRunAttempts 透出)。
 	ops.GET("/run-attempts", git_sync.RunAttempts)
+	// 按任务聚合的尝试历史(TD-9;core ListTaskAttempts,作业清理后仍可查)。
+	ops.GET("/task-attempts", git_sync.TaskAttempts)
 	// 分发组(壳层 #54;core 数据层 v0.67.0)。
 	dist := ops.Group("/distribution")
 	dist.GET("", git_sync.ListDistributionGroups)
