@@ -14,16 +14,16 @@ require (
 	github.com/hertz-contrib/sse v0.1.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oagentkit/agent v0.17.1
-	github.com/oagentkit/guardx v0.30.1
+	github.com/oagentkit/guardx v0.31.0
 	github.com/oekit/authx v0.17.1
 	github.com/oekit/bootstrap v0.9.1
-	github.com/oekit/concurrency v0.44.0
+	github.com/oekit/concurrency v0.45.0
 	github.com/oekit/core v0.22.0
 	github.com/oekit/hertz v0.19.2
 	github.com/oekit/hertz/render v0.1.2
 	github.com/oekit/logx v0.15.0
 	github.com/oekit/metrics v0.4.3
-	github.com/oekit/pkg v0.71.0
+	github.com/oekit/pkg v0.76.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
@@ -31,8 +31,8 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/yi-nology/git-ferry-core v0.78.0
 	github.com/yi-nology/go-git-platform v1.9.0
-	github.com/yi-nology/goagent-kernel v0.80.0
-	github.com/yi-nology/goagent-runtime v0.10.0
+	github.com/yi-nology/goagent-kernel v0.92.0
+	github.com/yi-nology/goagent-runtime v0.17.0
 	golang.org/x/time v0.16.0
 	gopkg.in/yaml.v3 v3.0.1
 	gorm.io/gorm v1.31.2
@@ -116,6 +116,7 @@ require (
 	github.com/ncruces/go-strftime v1.1.0 // indirect
 	github.com/next-bin/go-gitee v0.0.0-20260521141902-36ce436eee18 // indirect
 	github.com/nikolalohinski/gonja v1.5.3 // indirect
+	github.com/oagentkit/tools v0.18.0 // indirect
 	github.com/oekit/core/transport/hertzbridge v0.1.1 // indirect
 	github.com/oekit/gormx v0.16.2 // indirect
 	github.com/oekit/middleware v0.28.0 // indirect
@@ -124,6 +125,7 @@ require (
 	github.com/oekit/tracing v0.5.1 // indirect
 	github.com/oekit/tracing/gormotel v0.1.0 // indirect
 	github.com/oekit/tracing/redisotel v0.1.0 // indirect
+	github.com/oekit/workflow v0.11.6 // indirect
 	github.com/oklog/ulid/v2 v2.1.2 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
@@ -175,7 +177,7 @@ require (
 	modernc.org/libc v1.82.10 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.0 // indirect
-	modernc.org/sqlite v1.62.0 // indirect
+	modernc.org/sqlite v1.64.0 // indirect
 )
 
 replace github.com/apache/thrift => github.com/apache/thrift v0.13.0
