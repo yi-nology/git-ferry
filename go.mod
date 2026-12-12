@@ -23,7 +23,7 @@ require (
 	github.com/oekit/hertz/render v0.1.2
 	github.com/oekit/logx v0.15.0
 	github.com/oekit/metrics v0.4.3
-	github.com/oekit/pkg v0.71.0
+	github.com/oekit/pkg v0.76.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
