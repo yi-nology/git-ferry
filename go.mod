@@ -14,16 +14,16 @@ require (
 	github.com/hertz-contrib/sse v0.1.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oagentkit/agent v0.17.1
-	github.com/oagentkit/guardx v0.30.1
+	github.com/oagentkit/guardx v0.31.0
 	github.com/oekit/authx v0.17.1
 	github.com/oekit/bootstrap v0.9.1
-	github.com/oekit/concurrency v0.44.0
+	github.com/oekit/concurrency v0.44.1
 	github.com/oekit/core v0.22.0
 	github.com/oekit/hertz v0.19.2
 	github.com/oekit/hertz/render v0.1.2
 	github.com/oekit/logx v0.15.0
 	github.com/oekit/metrics v0.4.3
-	github.com/oekit/pkg v0.71.0
+	github.com/oekit/pkg v0.75.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
