@@ -425,8 +425,8 @@ github.com/yargevad/filepathx v1.0.0 h1:SYcT+N3tYGi+NvazubCNlvgIPbzAk7i7y2dwg3I5
 github.com/yargevad/filepathx v1.0.0/go.mod h1:BprfX/gpYNJHJfc35GjRRpVcwWXS89gGulUIU5tK3tA=
 github.com/yi-nology/git-ferry-core v0.78.0 h1:cpytdOMo7K/7o36ipjYIRZleZhHFIGNWiT3OgN94XDA=
 github.com/yi-nology/git-ferry-core v0.78.0/go.mod h1:m5om43OgOZdjhHn/lK3l/q9aUT/vBwxE1RBXP7LFegY=
-github.com/yi-nology/go-git-platform v1.9.0 h1:yn61HpIXvIot8PkJy+zbL7q8NpoNs3m9dKQ7ZQ95azI=
-github.com/yi-nology/go-git-platform v1.9.0/go.mod h1:N6jooiawROg4xUncpI23mmIdTO/VgU/fan/sAR1qZCA=
+github.com/yi-nology/go-git-platform v1.12.0 h1:ruzocA6kiFEwpgpfI2wlR0tPT2nCrP+41p7xpnSVEzk=
+github.com/yi-nology/go-git-platform v1.12.0/go.mod h1:N6jooiawROg4xUncpI23mmIdTO/VgU/fan/sAR1qZCA=
 github.com/yi-nology/go-gitcode v0.18.0 h1:86tWK79L+lGOoyf1AoKhYouqXeb26SPvcKI3T1gfPBs=
 github.com/yi-nology/go-gitcode v0.18.0/go.mod h1:7WUskajsH/fvcIA9wqoQVLeOL+E7pL/8SbBOhDgxFkc=
 github.com/yi-nology/go-gongfeng v0.6.0 h1:REX6mLPjGCyvX+HCiKWzc80QXNPeTWSgtgq9+tDe8kw=

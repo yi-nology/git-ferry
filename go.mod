@@ -30,7 +30,7 @@ require (
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
 	github.com/yi-nology/git-ferry-core v0.78.0
-	github.com/yi-nology/go-git-platform v1.9.0
+	github.com/yi-nology/go-git-platform v1.12.0
 	github.com/yi-nology/goagent-kernel v0.80.0
 	github.com/yi-nology/goagent-runtime v0.10.0
 	golang.org/x/time v0.16.0
