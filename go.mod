@@ -14,7 +14,7 @@ require (
 	github.com/hertz-contrib/sse v0.1.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oagentkit/agent v0.17.1
-	github.com/oagentkit/guardx v0.30.1
+	github.com/oagentkit/guardx v0.32.0
 	github.com/oekit/authx v0.19.1
 	github.com/oekit/bootstrap v0.9.2
 	github.com/oekit/concurrency v0.51.0

@@ -280,8 +280,8 @@ github.com/nikolalohinski/gonja v1.5.3/go.mod h1:RmjwxNiXAEqcq1HeK5SSMmqFJvKOfTf
 github.com/nyaruka/phonenumbers v1.0.55/go.mod h1:sDaTZ/KPX5f8qyV9qN+hIm+4ZBARJrupC6LuhshJq1U=
 github.com/oagentkit/agent v0.17.1 h1:q1eYE+SIETEFQBlgUNbyzxqnxJCaOGQZliDbbIlaXx0=
 github.com/oagentkit/agent v0.17.1/go.mod h1:Oc8B618hq0SJfrz6NJbKqCMY5rbAD2aIA/26e09jZWs=
-github.com/oagentkit/guardx v0.30.1 h1:w1k/L3Z6sSfoOMDk6eRn8+HVof1oZEMUxiEAt/DeCBg=
-github.com/oagentkit/guardx v0.30.1/go.mod h1:iM4UEDE7q1IO47lTWh937wuJUaXiPQb78nJrORWEkiU=
+github.com/oagentkit/guardx v0.32.0 h1:ZJQCRU/lvTHDSoSBXwjVnWyLhZYJ6c78NMpC6lKqdms=
+github.com/oagentkit/guardx v0.32.0/go.mod h1:Bd1kldfbyBj1XYkRCu5cCbijsZcgRfGBpV0Va6BYcJE=
 github.com/oekit/authx v0.19.1 h1:ad2Ngbyaq1/zpMtyy66otyHOSRkoSbHg4lIMdgMpKco=
 github.com/oekit/authx v0.19.1/go.mod h1:IrViIrD8ibL2epk5NGs3A7E79P9tcalWftDwM7cVIi0=
 github.com/oekit/bootstrap v0.9.2 h1:hBVgXlpwNUIgLhygYpm++SGDV9hG05M4eQn8VrtAPNI=
