@@ -435,8 +435,8 @@ github.com/yi-nology/go-gitcode v0.18.0 h1:86tWK79L+lGOoyf1AoKhYouqXeb26SPvcKI3T
 github.com/yi-nology/go-gitcode v0.18.0/go.mod h1:7WUskajsH/fvcIA9wqoQVLeOL+E7pL/8SbBOhDgxFkc=
 github.com/yi-nology/go-gongfeng v0.6.0 h1:REX6mLPjGCyvX+HCiKWzc80QXNPeTWSgtgq9+tDe8kw=
 github.com/yi-nology/go-gongfeng v0.6.0/go.mod h1:5ReODRWkA/Dj1qMG/XklL1tXnxq4jPopLP/VzL/dRdw=
-github.com/yi-nology/goagent-kernel v0.92.0 h1:dKj14DIfm7PDrR+Slhq+7JwxOTH/O5vUeLfYnZcvpTE=
-github.com/yi-nology/goagent-kernel v0.92.0/go.mod h1:AeKYRS4srhe/ZBYifA2Bk7/xX7TI3mfkoVjBvpsPzys=
+github.com/yi-nology/goagent-kernel v0.94.0 h1:GbCYRONIAwWthUJiHwyY4fdCSBTjZelVBHBVlO35k0w=
+github.com/yi-nology/goagent-kernel v0.94.0/go.mod h1:AeKYRS4srhe/ZBYifA2Bk7/xX7TI3mfkoVjBvpsPzys=
 github.com/yi-nology/goagent-runtime v0.19.0 h1:QkmpmL+FD4ha5U5QbnMF1GzKhPTMVA6EelfXTGBPSlU=
 github.com/yi-nology/goagent-runtime v0.19.0/go.mod h1:ARqX8n/rjg3o44McWkJeeUGIy2w5KTjrzDC7bMlwSIE=
 github.com/yuin/gopher-lua v1.1.1 h1:kYKnWBjvbNP4XLT3+bPEwAXJx262OhaHDWDVOPjL46M=

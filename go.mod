@@ -31,7 +31,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/yi-nology/git-ferry-core v0.78.0
 	github.com/yi-nology/go-git-platform v1.12.0
-	github.com/yi-nology/goagent-kernel v0.92.0
+	github.com/yi-nology/goagent-kernel v0.94.0
 	github.com/yi-nology/goagent-runtime v0.19.0
 	golang.org/x/time v0.16.0
 	gopkg.in/yaml.v3 v3.0.1
