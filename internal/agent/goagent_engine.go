@@ -557,7 +557,7 @@ func (e *goagentEngine) RebuildSession(sessionID string) ([]engine.Turn, string,
 		}
 		return nil, "", false
 	}
-	out, ok := projectDisplayHistory(snap)
+	out, ok := projectDisplayHistory(&snap)
 	if !ok {
 		return nil, "", false
 	}
@@ -569,7 +569,7 @@ func (e *goagentEngine) RebuildSession(sessionID string) ([]engine.Turn, string,
 // 只投影 user/assistant 文本轮次:system 不进展示面,tool 轮次没有独立
 // 展示意义(工具结果文本在 assistant 终答里)。**不**跑 verifyHistory ——
 // 完整性校验是 loop 下一轮装载时的职责(fail-closed),重建只管显示。
-func projectDisplayHistory(snap checkpoint.Snapshot) ([]engine.Turn, bool) {
+func projectDisplayHistory(snap *checkpoint.Snapshot) ([]engine.Turn, bool) {
 	raw := snap.Fields["history"]
 	if raw == "" {
 		return nil, false

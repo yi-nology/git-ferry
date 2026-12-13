@@ -52,7 +52,7 @@ func (j *journalStore) Plan(ctx context.Context, e invocation.Entry) error { //n
 	if e.SessionID == "" || e.CallID == "" {
 		return errors.New("agentstore: 账目身份不完整(会话与调用 ID 不得为空)")
 	}
-	if !invocation.Known(e.State) {
+	if !e.State.Valid() {
 		return errors.New("agentstore: 账目状态不在内核词表内")
 	}
 	tx, err := j.db.BeginTx(ctx, nil)
@@ -141,7 +141,7 @@ func (j *journalStore) List(ctx context.Context, sessionID string) ([]invocation
 // kernel Predecessors 单源),比较与写入同语句;0 行 ⇒ 回读判幂等或非法转移。
 // BEGIN IMMEDIATE 语义下两执行者竞争同一条账目恰一个赢家。
 func (j *journalStore) Advance(ctx context.Context, sessionID, callID string, to invocation.State, u invocation.Update) (invocation.Entry, error) {
-	if !invocation.Known(to) {
+	if !to.Valid() {
 		return invocation.Entry{}, errors.Wrap(invocation.ErrIllegalTransition,
 			"目标状态不在内核词表内(读不懂的目标不许放行)")
 	}

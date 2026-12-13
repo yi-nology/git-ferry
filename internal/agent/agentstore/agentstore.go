@@ -93,7 +93,7 @@ func (s *Store) Effects() sideeffect.Store {
 // SaveIfNewer 仅当已持久化序号严格小于 s.Seq 才写入,否则 ErrStaleSeq 且不写。
 // BEGIN IMMEDIATE 串行化并发写;单进程内还有 loop 的 SeqGate 前置过滤。
 // Seq == 0 必须拒(非真实提交,契约条款)。
-func (s *Store) SaveIfNewer(ctx context.Context, s2 checkpoint.Snapshot) error {
+func (s *Store) SaveIfNewer(ctx context.Context, s2 checkpoint.Snapshot) error { //nolint:gocritic // checkpoint.StoreCAS 契约要求值语义
 	if s2.Seq == 0 {
 		return checkpoint.ErrStaleSeq
 	}

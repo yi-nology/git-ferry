@@ -625,7 +625,7 @@ func (e *clusterEngine) emitTerminal(ctx context.Context, sess engine.Session, s
 		// 挂起确认卡:Token=callID(快照历史里未答复的那个调用)。
 		ev := engine.Event{Type: engine.EventToolConfirm}
 		if snap, err := e.snap.Load(ctx, sess.SessionID()); err == nil {
-			if call, callID, ok := pendingFromSnapshot(snap); ok {
+			if call, callID, ok := pendingFromSnapshot(&snap); ok {
 				ev.Token = callID
 				ev.Tool = call.Name
 				ev.Args = strutil.Truncate(call.Arguments, 300)
@@ -897,7 +897,7 @@ func (e *clusterEngine) RebuildSession(sessionID string) ([]engine.Turn, string,
 		}
 		return nil, "", false
 	}
-	out, ok := projectDisplayHistory(snap)
+	out, ok := projectDisplayHistory(&snap)
 	if !ok {
 		return nil, "", false
 	}
@@ -986,7 +986,7 @@ func payloadInt(v any) (int, bool) {
 
 // pendingFromSnapshot 从快照历史找「assistant 请求了工具但无结果」的第一个
 // 调用(挂起中的那一个),返回 (调用, callID, ok)。
-func pendingFromSnapshot(snap checkpoint.Snapshot) (chat.ToolCall, string, bool) {
+func pendingFromSnapshot(snap *checkpoint.Snapshot) (chat.ToolCall, string, bool) {
 	raw := snap.Fields["history"]
 	if raw == "" {
 		return chat.ToolCall{}, "", false

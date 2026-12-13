@@ -54,7 +54,7 @@ type memChecks struct {
 }
 
 // SaveIfNewer 仅当已持久化序号严格小于 s.Seq 才写入。
-func (m *memChecks) SaveIfNewer(_ context.Context, s checkpoint.Snapshot) error {
+func (m *memChecks) SaveIfNewer(_ context.Context, s checkpoint.Snapshot) error { //nolint:gocritic // checkpoint.StoreCAS 契约要求值语义
 	if s.Seq == 0 {
 		return checkpoint.ErrStaleSeq
 	}
@@ -98,7 +98,7 @@ func (m *memJournal) Plan(_ context.Context, e invocation.Entry) error { //nolin
 	if e.SessionID == "" || e.CallID == "" {
 		return errors.New("agentstore: 账目身份不完整(会话与调用 ID 不得为空)")
 	}
-	if !invocation.Known(e.State) {
+	if !e.State.Valid() {
 		return errors.New("agentstore: 账目状态不在内核词表内")
 	}
 	m.mu.Lock()
@@ -151,7 +151,7 @@ func (m *memJournal) List(_ context.Context, sessionID string) ([]invocation.Ent
 
 // Advance 经 kernel 判据单源推进;同状态幂等,非法转移拒。
 func (m *memJournal) Advance(_ context.Context, sessionID, callID string, to invocation.State, u invocation.Update) (invocation.Entry, error) {
-	if !invocation.Known(to) {
+	if !to.Valid() {
 		return invocation.Entry{}, errors.Wrap(invocation.ErrIllegalTransition, "目标状态不在内核词表内")
 	}
 	m.mu.Lock()

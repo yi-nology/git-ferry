@@ -236,13 +236,13 @@ func TestClusterEnginePG_DangerDeniedWithoutRole(t *testing.T) {
 // 从快照历史找「assistant 请求了工具但无结果」的第一个调用。
 func TestPendingFromSnapshot(t *testing.T) {
 	// 空历史:找不到。
-	_, _, ok := pendingFromSnapshot(checkpoint.Snapshot{})
+	_, _, ok := pendingFromSnapshot(&checkpoint.Snapshot{})
 	assert.False(t, ok)
 
 	hist := `[{"Role":"system","Content":"sys"},
 		{"Role":"user","Content":"跑任务"},
 		{"Role":"assistant","Content":"","ToolCalls":[{"ID":"c9","Name":"run_task","Arguments":"{\"task_key\":\"k1\"}"}]}]`
-	call, id, ok := pendingFromSnapshot(checkpoint.Snapshot{Fields: map[string]string{"history": hist}})
+	call, id, ok := pendingFromSnapshot(&checkpoint.Snapshot{Fields: map[string]string{"history": hist}})
 	require.True(t, ok, "未答复的工具调用应被定位")
 	assert.Equal(t, "c9", id)
 	assert.Equal(t, "run_task", call.Name)
@@ -250,6 +250,6 @@ func TestPendingFromSnapshot(t *testing.T) {
 
 	// 该调用已有 tool 结果 ⇒ 不再是挂起调用。
 	histAnswered := hist + `,{"Role":"tool","Content":"ok","ToolCallID":"c9"}`
-	_, _, ok = pendingFromSnapshot(checkpoint.Snapshot{Fields: map[string]string{"history": histAnswered}})
+	_, _, ok = pendingFromSnapshot(&checkpoint.Snapshot{Fields: map[string]string{"history": histAnswered}})
 	assert.False(t, ok, "已答复的调用不该被当成挂起")
 }
