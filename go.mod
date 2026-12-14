@@ -4,7 +4,7 @@ go 1.27.5
 
 require (
 	github.com/apache/thrift v0.25.0
-	github.com/cloudwego/eino v0.9.23
+	github.com/cloudwego/eino v0.9.24
 	github.com/cloudwego/eino-ext/components/model/openai v0.1.13
 	github.com/cloudwego/hertz v0.10.6
 	github.com/glebarez/go-sqlite v1.23.0
@@ -23,13 +23,14 @@ require (
 	github.com/oekit/hertz/render v0.1.3
 	github.com/oekit/logx v0.15.1
 	github.com/oekit/metrics v0.4.4
+	github.com/oekit/middleware v0.31.0
 	github.com/oekit/pkg v0.82.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yi-nology/git-ferry-core v0.79.0
+	github.com/yi-nology/git-ferry-core v0.79.1
 	github.com/yi-nology/go-git-platform v1.13.2
 	github.com/yi-nology/goagent-kernel v0.101.0
 	github.com/yi-nology/goagent-runtime v0.21.2
@@ -123,7 +124,6 @@ require (
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/core/transport/hertzbridge v0.1.2 // indirect
 	github.com/oekit/gormx v0.17.1 // indirect
-	github.com/oekit/middleware v0.31.0 // indirect
 	github.com/oekit/redisx v0.20.2 // indirect
 	github.com/oekit/registry v0.11.5 // indirect
 	github.com/oekit/tracing v0.7.0 // indirect

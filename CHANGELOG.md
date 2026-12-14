@@ -2,6 +2,23 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.29.0] - 2026-12-14
+
+### Changed
+
+- **文件系统边界收敛到 guardx `sandbox.FSFence`**：ACP 的 fs/* 与 terminal/*
+  共用同一份围栏判定（文本 ".." 段拒判、目标不存在的降级解析、root 归一、
+  解析后判包含、悬空软链拒判），本仓只保留中文越界文案映射；显式 ".." 的
+  绝对路径按严格档拒绝，根内新建目录下的写文件由围栏降级路径支持。
+- **并发与排序收敛到 oekit**：issue 评论拉取的信号量 + WaitGroup 改
+  `syncx.FanInLimitCtx`（上限 8；ctx 取消后不启动新项；panic 进槽可观测）；
+  审计统计的 TopN 改 `slicex.TopK`（Count 降序、Key 升序判据单源）。
+- **快照格式版本锚**：agent 会话快照补 `schema_version` 列并读写保真
+  （kernel v0.97 契约；旧库自动补列，存量行按初版语义解释）。
+- **eino v0.9.24**（补丁版前移）。
+- **核心库升级到 git-ferry-core v0.79.1**（oekit TopK / DetachedWithTimeout
+  收敛）。
+
 ## [v3.28.0] - 2026-12-14
 
 ### Changed
