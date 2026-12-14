@@ -2,6 +2,24 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.27.1] - 2026-12-14
+
+### Changed
+
+- **依赖全量升级**：goagent-kernel v0.80.0→v0.101.0、goagent-runtime
+  v0.10.0→v0.21.2、go-git-platform v1.9.0→v1.13.2（平台 client 认证/分页/
+  限流修复）、oekit 全线（pkg v0.71.0→v0.82.0、concurrency v0.44.0→v0.51.0、
+  middleware v0.28.0→v0.31.0、redisx/authx/gormx/registry/tracing 同步）、
+  oagentkit agent v0.18.3 / guardx v0.34.0、golang.org/x/* 与 otel v1.48、
+  modernc sqlite v1.64.0（C 引擎仍 3.54.1）等。
+- **核心库升级到 git-ferry-core v0.78.1**（同批依赖升级的发布版本）。
+
+### Fixed
+
+- 账本状态判定跟随内核弃用指引：`invocation.Known` 调整为 `State.Valid`
+  （行为与词表逐字一致，kernel issue #697）；checkpoint 快照的自由函数
+  改传指针（gocritic 体积阈值）。
+
 ## [v3.27.0] - 2026-12-07
 
 ### Added
