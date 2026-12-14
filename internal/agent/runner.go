@@ -65,9 +65,19 @@ func NewRunner(eng engine.Engine, maxConcurrentChats int) *Runner {
 			return msgs, permMode, true
 		})
 	}
+	// 会话回收时丢弃后端轨迹投影(runtime trace.Collector.Reset,长驻进程
+	// 内存不随会话数无界增长)。外部 ACP 后端无此能力 ⇒ 不装配。
+	if tr, ok := eng.(traceResetter); ok {
+		r.sessions.SetOnEvict(tr.ResetTrace)
+	}
 	// 进程级生命周期:回收再无人访问的过期会话,防内存慢涨
 	r.sessions.StartJanitor(stopCtx, 5*time.Minute)
 	return r
+}
+
+// traceResetter 后端可选能力:会话被回收时丢弃其轨迹投影。
+type traceResetter interface {
+	ResetTrace(sessionID string)
 }
 
 // Close 释放后端资源(关掉外部 agent 子进程)并停掉回收 goroutine。

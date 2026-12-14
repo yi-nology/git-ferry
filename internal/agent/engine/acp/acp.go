@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/oekit/concurrency/async"
+	"github.com/oekit/pkg/procx"
 
 	"github.com/yi-nology/git-ferry/internal/agent/engine"
 )
@@ -742,7 +743,9 @@ func (p *sessionProc) close() {
 			p.cancel()
 		}
 		if p.cmd != nil && p.cmd.Process != nil {
-			_ = p.cmd.Process.Kill()
+			// 收尸:旧实现只 Kill 不 Wait,每建一个 ACP 会话就留一个僵尸。
+			// probe=0 = 立即收刀再取(等待回收),返回后 Process 必已回收。
+			_ = procx.WaitOrKill(p.cmd, 0)
 		}
 	})
 }

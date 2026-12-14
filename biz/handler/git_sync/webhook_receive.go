@@ -9,6 +9,7 @@ import (
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
 	"github.com/oekit/concurrency/ratelimit"
+	oekitmw "github.com/oekit/middleware"
 	"github.com/yi-nology/git-ferry/internal/corebridge"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 	sdkprov "github.com/yi-nology/go-git-platform/provider"
@@ -66,6 +67,11 @@ func (l *ipRateLimiter) clock() time.Time {
 // Allow 对 key(通常为 ClientIP)做限流判断;超限返回 false。
 func (l *ipRateLimiter) Allow(key string) bool {
 	return l.keyed.Allow(key)
+}
+
+// AllowWithRetryAfter 限流判断并返回建议重试等待(拒绝时供 Retry-After 头)。
+func (l *ipRateLimiter) AllowWithRetryAfter(key string) (time.Duration, bool) {
+	return l.keyed.AllowWithRetryAfter(key)
 }
 
 // allowAt 在指定时间点判定(测试用:模拟令牌回填,无需真实等待)。
@@ -132,10 +138,12 @@ func CloseWebhookRateLimiter() {
 	resetWebhookRateLimiter()
 }
 
-// RateLimitMiddleware 按客户端 IP 限流;超限返回 429。
+// RateLimitMiddleware 按客户端 IP 限流;超限返回 429(带 Retry-After /
+// X-RateLimit-Reset,客户端与 Ingress 据此退避;头口径走 oekit 单源)。
 func RateLimitMiddleware() app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
-		if !getWebhookRateLimiter().Allow(c.ClientIP()) {
+		if wait, ok := getWebhookRateLimiter().AllowWithRetryAfter(c.ClientIP()); !ok {
+			oekitmw.SetRateLimitRejectHeaders(c, wait)
 			response.Error(c, consts.StatusTooManyRequests, "rate limit exceeded, please try again later")
 			c.Abort()
 			return

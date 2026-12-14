@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/oekit/concurrency/async"
+	"github.com/oekit/pkg/procx"
 )
 
 // ProbeStdio 对 stdio transport 做一次**真实握手**。
@@ -44,6 +45,9 @@ func ProbeStdio(ctx context.Context, cfg *Config) (string, error) {
 	if err := cmd.Start(); err != nil {
 		return "", errors.Wrap(err, fmt.Sprintf("启动 agent 失败(%s)", cfg.Command))
 	}
+	// 收尸:initialize 结束/失败后必须 Wait,否则每次「测试连接」留一个僵尸
+	// (procx.WaitOrKill probe=0 = 立即收刀再取,返回后进程必然已回收)。
+	defer func() { _ = procx.WaitOrKill(cmd, 0) }()
 
 	c := newClient(stdin, stderr)
 	async.GoSafe(func() {

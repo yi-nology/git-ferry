@@ -5,6 +5,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/yi-nology/git-ferry-core/pkg/strutil"
 	"github.com/yi-nology/git-ferry/internal/agent/engine"
 )
 
@@ -216,11 +217,7 @@ func toolOutputText(raw json.RawMessage, status string) string {
 		}
 	}
 	// 没有 content 块时回退成原始 JSON(截断由调用方负责)。
-	s := string(raw)
-	if len(s) > 2000 {
-		s = s[:2000] + "…"
-	}
-	return s
+	return strutil.Truncate(string(raw), 2000)
 }
 
 // planText 把计划条目拼成文本。

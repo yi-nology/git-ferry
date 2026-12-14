@@ -61,6 +61,9 @@ type SessionStore struct {
 	// 内存 miss/过期时把检查点历史投影回来,同一 session_id 继续聊。
 	// nil = 旧行为(重启即 404)。
 	rebuilder func(id string) (msgs []Message, permMode string, ok bool)
+	// onEvict 可选回收钩子:janitor 删除过期会话后回调(后端用于丢弃
+	// 该会话的轨迹投影,防长驻进程内存随会话数无界增长)。nil = 不回调。
+	onEvict func(id string)
 }
 
 func NewSessionStore(ttl time.Duration, maxRounds int) *SessionStore {
@@ -86,6 +89,14 @@ func (st *SessionStore) SetRebuilder(fn func(id string) (msgs []Message, permMod
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	st.rebuilder = fn
+}
+
+// SetOnEvict 注入会话回收钩子(可选;nil = 不回调)。
+// 由 Runner 构造时按后端可选能力(轨迹投影回收)装配。
+func (st *SessionStore) SetOnEvict(fn func(id string)) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.onEvict = fn
 }
 
 // Get 取会话。内存 miss 或超过 TTL 时走重建钩子:后端检查点还在 ⇒
@@ -187,14 +198,24 @@ func (s *Session) Append(role, content string) {
 func (st *SessionStore) StartJanitor(ctx context.Context, interval time.Duration) {
 	loop.Run(ctx, loop.Config{Interval: interval, FirstDelay: interval, Name: "agent-session-janitor"},
 		func(_ context.Context) {
+			var evicted []string
 			st.mu.Lock()
 			now := time.Now()
 			for id, s := range st.sessions {
 				if now.Sub(s.LastAt) > st.ttl {
 					delete(st.sessions, id)
+					evicted = append(evicted, id)
 				}
 			}
+			onEvict := st.onEvict
 			st.mu.Unlock()
+			// 回调在锁外:后端回收的是自己的内存投影,trace.Reset 自带锁,
+			// 不重入本 store。
+			if onEvict != nil {
+				for _, id := range evicted {
+					onEvict(id)
+				}
+			}
 		})
 }
 

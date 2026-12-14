@@ -35,7 +35,7 @@ const journalCols = `session_id, call_id, tool, args_digest, args, state, result
 
 // journalStore 账本存储(glebarez SQLite;kernel invocation.Store)。
 // 判据单源:身份冲突/转移合法性全部调 kernel invocation.CanTransition/
-// Predecessors/Known,这里只是 DML 胶水(与 runtime sqliteadapter/journal.go
+// Predecessors/State.Valid,这里只是 DML 胶水(与 runtime sqliteadapter/journal.go
 // 同构,方言适配 glebarez)。
 type journalStore struct {
 	db *sql.DB
@@ -53,7 +53,7 @@ func (j *journalStore) Plan(ctx context.Context, e invocation.Entry) error { //n
 		return errors.New("agentstore: 账目身份不完整(会话与调用 ID 不得为空)")
 	}
 	if !e.State.Valid() {
-		return errors.New("agentstore: 账目状态不在内核词表内")
+		return errors.Wrap(invocation.ErrUnknownState, "agentstore: 账目状态不在内核词表内")
 	}
 	tx, err := j.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -142,6 +142,8 @@ func (j *journalStore) List(ctx context.Context, sessionID string) ([]invocation
 // BEGIN IMMEDIATE 语义下两执行者竞争同一条账目恰一个赢家。
 func (j *journalStore) Advance(ctx context.Context, sessionID, callID string, to invocation.State, u invocation.Update) (invocation.Entry, error) {
 	if !to.Valid() {
+		// 目标状态是「本次推进的目标」,词表外 = 非法转移(内核
+		// invocationtest 共享契约钉死此语义,勿改成 ErrUnknownState)。
 		return invocation.Entry{}, errors.Wrap(invocation.ErrIllegalTransition,
 			"目标状态不在内核词表内(读不懂的目标不许放行)")
 	}

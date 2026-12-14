@@ -19,6 +19,7 @@ import (
 	"github.com/cloudwego/eino/schema"
 
 	"github.com/oagentkit/agent/roundguard"
+	"github.com/oagentkit/guardx/logredact"
 	"github.com/yi-nology/goagent-kernel/checkpoint"
 	"github.com/yi-nology/goagent-kernel/contract"
 	"github.com/yi-nology/goagent-kernel/eventbus"
@@ -379,6 +380,9 @@ func einoToolInfos(specs []chat.ToolSpec, infos map[string]*schema.ToolInfo) []*
 // ID 后端标识(与 eino 版一致:internal)。
 func (e *goagentEngine) ID() string { return "internal" }
 
+// ResetTrace 会话被回收时丢弃轨迹投影(runtime trace.Collector.Reset)。
+func (e *goagentEngine) ResetTrace(sessionID string) { e.tr.Reset(sessionID) }
+
 // Label 展示名。
 func (e *goagentEngine) Label() string { return "内置助手 (goagent-runtime)" }
 
@@ -435,11 +439,14 @@ func (e *goagentEngine) SetMemory(mem tools.MemStore, manifest string) {
 // 回灌)。per-Run bus 接 logx(trace 红利,#42 八问);返回 detach 供收尾。
 func (e *goagentEngine) buildLoop() (*agentloop.Loop, func(), error) {
 	bus := eventbus.New()
-	detach := observe.Attach(context.Background(), bus, func(ev eventbus.Event) {
+	// 脱敏单源(runtime observe.RedactSink + guardx/logredact):工具入参可能
+	// 含明文凭据(如 rotate_history_target_credential 的 credential),事件
+	// payload 进日志/trace 前按 JSON 规则打码;非 JSON 字符串回落文本规则。
+	detach := observe.Attach(context.Background(), bus, observe.RedactSink(func(ev eventbus.Event) {
 		logger.Info("agent event", "type", ev.Type, "session", ev.SessionID, "payload", ev.Payload)
 		// 轨迹投影(trace 八问):与 logx 同一条 sink,事件面单源。
 		e.tr.Handle(ev)
-	})
+	}, func(s string) string { return string(logredact.RedactJSON([]byte(s))) }))
 	loop, err := agentloop.New(agentloop.Config{
 		Model:   e.model,
 		Tools:   e.pipe,
@@ -829,10 +836,6 @@ func (e *goagentEngine) Run(ctx context.Context, sess engine.Session, in engine.
 			return
 		}
 		defer detachTrace()
-		if err != nil {
-			emit(engine.Event{Type: engine.EventError, Content: errText(err)})
-			return
-		}
 		alreadyAwaiting := isAwaiting(ctx, e.checks, sess.SessionID())
 		res, err := loop.Run(ctx, sess.SessionID(), in.Message)
 		if err != nil {

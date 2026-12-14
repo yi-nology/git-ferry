@@ -32,6 +32,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/oekit/concurrency/async"
+	"github.com/oekit/pkg/convert"
 	"github.com/oekit/pkg/ctxscope"
 	"github.com/oekit/pkg/errors"
 
@@ -180,6 +181,12 @@ func NewGoagentClusterEngineWithModel(cfg *Config, cm model.BaseModel[*schema.Me
 		ApprovalGate: e.approvalGate,
 		// 事件转发步长:trace 新鲜度上界( SSE 不依赖它)。
 		PollInterval: 200 * time.Millisecond,
+		// worker 路径被吞掉的失败(runtime#127):PG 抖动导致集群空转、
+		// 任务跨副本无限重试时,从日志可诊断;runtime 已按同会话同阶段
+		// 30s 节流,不会刷屏。
+		OnWorkerError: func(err error, phase string) {
+			logger.Warn("cluster worker 失败", "phase", phase, "error", err)
+		},
 		// v0.10.0 三缝(#61/#63):增量交宿主通道;身份随任务携带并在
 		// 执行前恢复进 ctx(闸/工具与单机同源读取)。
 		DeltaSink:    e.publishDelta,
@@ -204,6 +211,18 @@ func NewGoagentClusterEngineWithModel(cfg *Config, cm model.BaseModel[*schema.Me
 // cluster 参考表由 cluster.New 的 pgstore.EnsureSchema 负责,不重复建。
 // (身份面不再用表——v0.10.0 起随 Task.Tenant 携带,见 encodeClusterIdentity。)
 func ensureClusterTables(ctx context.Context, pool *pgxpool.Pool) error {
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return errors.Wrap(err, "开启建表事务失败")
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	// 多副本并发冷启动时 IF NOT EXISTS 挡不住「正在建」:PostgreSQL 并发
+	// DDL 会撞 pg_type 唯一索引冲突 23505(runtime v0.18.0 kind 实测同形
+	// 缺陷)⇒ schema 级咨询锁串行化。锁键固定且与 cluster.New 的
+	// EnsureSchema 不同键,两处互不等待。
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('git-ferry:agent:ensure-cluster-tables'))`); err != nil {
+		return errors.Wrap(err, "获取建表咨询锁失败")
+	}
 	for _, ddl := range []string{
 		`CREATE TABLE IF NOT EXISTS ai_session_parked (
 			session_id TEXT PRIMARY KEY,
@@ -219,15 +238,18 @@ func ensureClusterTables(ctx context.Context, pool *pgxpool.Pool) error {
 		`CREATE INDEX IF NOT EXISTS ai_stream_deltas_session
 		 ON ai_stream_deltas (session_id, seq)`,
 	} {
-		if _, err := pool.Exec(ctx, ddl); err != nil {
+		if _, err := tx.Exec(ctx, ddl); err != nil {
 			return errors.Wrap(err, "初始化 cluster 自有表失败")
 		}
 	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 // ID 后端标识:与单机同名(它就是内置后端的集群形态,不是另一种后端)。
 func (e *clusterEngine) ID() string { return "internal" }
+
+// ResetTrace 会话被回收时丢弃轨迹投影(runtime trace.Collector.Reset)。
+func (e *clusterEngine) ResetTrace(sessionID string) { e.tr.Reset(sessionID) }
 
 // Label 展示名(界面要能看出跑在集群上)。
 func (e *clusterEngine) Label() string { return "内置助手 (cluster)" }
@@ -951,9 +973,10 @@ func decodeClusterResult(payload map[string]any) (clusterResult, error) {
 	return r, nil
 }
 
-// payloadString 取字符串字段(缺失/类型不符返回空串)。
+// payloadString 取字符串字段(缺失/类型不符返回空串;形态收敛单源委托
+// oekit/pkg/convert,不在此另写断言)。
 func payloadString(m map[string]any, key string) string {
-	s, _ := m[key].(string)
+	s, _ := convert.MapGetString(m, key)
 	return s
 }
 
@@ -963,25 +986,12 @@ func payloadUsage(v any) (engine.Usage, bool) {
 	if !ok {
 		return engine.Usage{}, false
 	}
-	in, inOK := payloadInt(m["prompt_tokens"])
-	out, outOK := payloadInt(m["completion_tokens"])
+	in, inOK := convert.MapGetInt(m, "prompt_tokens")
+	out, outOK := convert.MapGetInt(m, "completion_tokens")
 	if !inOK && !outOK {
 		return engine.Usage{}, false
 	}
 	return engine.Usage{InputTokens: in, OutputTokens: out}, true
-}
-
-// payloadInt 数值字段(JSON 往返后通常是 float64)。
-func payloadInt(v any) (int, bool) {
-	switch n := v.(type) {
-	case float64:
-		return int(n), true
-	case int:
-		return n, true
-	case int64:
-		return int(n), true
-	}
-	return 0, false
 }
 
 // pendingFromSnapshot 从快照历史找「assistant 请求了工具但无结果」的第一个

@@ -99,7 +99,7 @@ func (m *memJournal) Plan(_ context.Context, e invocation.Entry) error { //nolin
 		return errors.New("agentstore: 账目身份不完整(会话与调用 ID 不得为空)")
 	}
 	if !e.State.Valid() {
-		return errors.New("agentstore: 账目状态不在内核词表内")
+		return errors.Wrap(invocation.ErrUnknownState, "agentstore: 账目状态不在内核词表内")
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -152,6 +152,8 @@ func (m *memJournal) List(_ context.Context, sessionID string) ([]invocation.Ent
 // Advance 经 kernel 判据单源推进;同状态幂等,非法转移拒。
 func (m *memJournal) Advance(_ context.Context, sessionID, callID string, to invocation.State, u invocation.Update) (invocation.Entry, error) {
 	if !to.Valid() {
+		// 目标状态是「本次推进的目标」,词表外 = 非法转移(内核
+		// invocationtest 共享契约钉死此语义,勿改成 ErrUnknownState)。
 		return invocation.Entry{}, errors.Wrap(invocation.ErrIllegalTransition, "目标状态不在内核词表内")
 	}
 	m.mu.Lock()
