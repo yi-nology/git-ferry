@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS agent_snapshots (
 	status  TEXT NOT NULL DEFAULT '',
 	done    TEXT NOT NULL DEFAULT '[]',
 	fields  TEXT NOT NULL DEFAULT '{}',
+	schema_version INTEGER NOT NULL DEFAULT 0,
 	updated_at INTEGER NOT NULL DEFAULT 0
 )`
 
@@ -79,7 +80,31 @@ func Open(path string) (*Store, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	// 旧库补 schema_version 列(幂等;kernel v0.97 #687 契约)。
+	if err := ensureSnapshotSchemaVersion(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return &Store{db: db}, nil
+}
+
+// ensureSnapshotSchemaVersion 为旧库补 schema_version 列(幂等)。
+//
+// kernel v0.97 起 Snapshot.SchemaVersion 是快照格式的版本锚:使用版本位的
+// 宿主必须逐字保真该字段。旧库补列后存量行按初版语义(0)解释,无需回填。
+func ensureSnapshotSchemaVersion(ctx context.Context, db *sql.DB) error {
+	has, err := hasColumn(ctx, db, `PRAGMA table_info(agent_snapshots)`, "schema_version")
+	if err != nil {
+		return err
+	}
+	if has {
+		return nil
+	}
+	if _, err := db.ExecContext(ctx,
+		`ALTER TABLE agent_snapshots ADD COLUMN schema_version INTEGER NOT NULL DEFAULT 0`); err != nil {
+		return errors.Wrap(err, "补 schema_version 列失败")
+	}
+	return nil
 }
 
 // Checkpoints 进度快照面(Store 本体实现 StoreCAS)。
@@ -122,8 +147,8 @@ func (s *Store) SaveIfNewer(ctx context.Context, s2 checkpoint.Snapshot) error {
 		return errors.Wrap(err, "序列化 fields 失败")
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT OR REPLACE INTO agent_snapshots (run_id, seq, status, done, fields, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		s2.RunID, s2.Seq, s2.Status, string(doneJSON), string(fieldsJSON), time.Now().Unix()); err != nil {
+		`INSERT OR REPLACE INTO agent_snapshots (run_id, seq, status, done, fields, schema_version, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		s2.RunID, s2.Seq, s2.Status, string(doneJSON), string(fieldsJSON), s2.SchemaVersion, time.Now().Unix()); err != nil {
 		return errors.Wrap(err, "写入快照失败", "run", s2.RunID)
 	}
 	return tx.Commit()
@@ -132,21 +157,22 @@ func (s *Store) SaveIfNewer(ctx context.Context, s2 checkpoint.Snapshot) error {
 // Load 无记录返回 checkpoint.ErrNotFound(不得返回零值对)。
 func (s *Store) Load(ctx context.Context, runID string) (checkpoint.Snapshot, error) {
 	var (
-		seq    uint64
-		status string
-		done   string
-		fields string
+		seq     uint64
+		status  string
+		done    string
+		fields  string
+		schemaV uint32
 	)
 	err := s.db.QueryRowContext(ctx,
-		`SELECT seq, status, done, fields FROM agent_snapshots WHERE run_id = ?`, runID,
-	).Scan(&seq, &status, &done, &fields)
+		`SELECT seq, status, done, fields, schema_version FROM agent_snapshots WHERE run_id = ?`, runID,
+	).Scan(&seq, &status, &done, &fields, &schemaV)
 	if errors.Is(err, sql.ErrNoRows) {
 		return checkpoint.Snapshot{}, checkpoint.ErrNotFound
 	}
 	if err != nil {
 		return checkpoint.Snapshot{}, errors.Wrap(err, "读取会话快照失败")
 	}
-	snap := checkpoint.Snapshot{RunID: runID, Seq: seq, Status: status}
+	snap := checkpoint.Snapshot{RunID: runID, Seq: seq, Status: status, SchemaVersion: schemaV}
 	if err := json.Unmarshal([]byte(done), &snap.Done); err != nil {
 		return checkpoint.Snapshot{}, errors.Wrap(err, "反序列化 done 失败")
 	}

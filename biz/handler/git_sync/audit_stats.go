@@ -8,6 +8,7 @@ import (
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/oekit/pkg/convert"
+	"github.com/oekit/pkg/slicex"
 
 	"github.com/yi-nology/git-ferry/internal/corebridge"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
@@ -203,16 +204,11 @@ func topCounts(counts map[string]int, n int) []auditCountItem {
 	for k, v := range counts {
 		items = append(items, auditCountItem{Key: k, Count: v})
 	}
-	sort.Slice(items, func(i, j int) bool {
-		if items[i].Count != items[j].Count {
-			return items[i].Count > items[j].Count
-		}
-		return items[i].Key < items[j].Key
-	})
-	if len(items) > n {
-		items = items[:n]
-	}
-	return items
+	// 排序判据(= Count 降序、Key 升序)与 slicex.TopK 单源。
+	return slicex.TopK(items,
+		func(it auditCountItem) string { return it.Key },
+		func(it auditCountItem) int { return it.Count },
+		n)
 }
 
 func sortedDaily(counts map[string]int) []auditDailyCount {

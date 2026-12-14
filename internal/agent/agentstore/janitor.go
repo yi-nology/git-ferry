@@ -136,7 +136,7 @@ func ensureUpdatedAtColumns(ctx context.Context, db *sql.DB) error {
 			backfill: `UPDATE agent_parked SET updated_at = ? WHERE updated_at = 0`,
 		},
 	} {
-		has, err := hasColumn(ctx, db, m.pragma)
+		has, err := hasColumn(ctx, db, m.pragma, "updated_at")
 		if err != nil {
 			return err
 		}
@@ -155,7 +155,7 @@ func ensureUpdatedAtColumns(ctx context.Context, db *sql.DB) error {
 
 // hasColumn 执行一条 PRAGMA table_info,扫到目标列名即 true。
 // PRAGMA 结果列(cid/name/type/notnull/dflt_value/pk)类型混杂,统一按 any 取。
-func hasColumn(ctx context.Context, db *sql.DB, pragma string) (bool, error) {
+func hasColumn(ctx context.Context, db *sql.DB, pragma, name string) (bool, error) {
 	rows, err := db.QueryContext(ctx, pragma)
 	if err != nil {
 		return false, errors.Wrap(err, "读取表结构失败", "pragma", pragma)
@@ -170,7 +170,7 @@ func hasColumn(ctx context.Context, db *sql.DB, pragma string) (bool, error) {
 		if err := rows.Scan(ptrs...); err != nil {
 			return false, errors.Wrap(err, "扫描表结构行失败", "pragma", pragma)
 		}
-		if name, ok := cols[1].(string); ok && name == "updated_at" {
+		if colName, ok := cols[1].(string); ok && colName == name {
 			return true, nil
 		}
 	}

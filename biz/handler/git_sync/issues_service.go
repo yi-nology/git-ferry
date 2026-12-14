@@ -4,12 +4,11 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/cloudwego/hertz/pkg/protocol/consts"
-	"github.com/oekit/concurrency/async"
+	"github.com/oekit/concurrency/syncx"
 	"github.com/oekit/hertz/render"
 	"github.com/oekit/pkg/errors"
 	"github.com/oekit/pkg/ptrx"
@@ -69,27 +68,18 @@ func ExportIssues(ctx context.Context, c *app.RequestContext) {
 
 	if ptrx.Deref(req.WithComments, false) && ptrx.Deref(req.Format, "") != "csv" {
 		if im, ok := prov.(sdkprov.IssueManager); ok {
-			// 逐 issue 串行拉评论是 N+1 且最长可跑分钟级;改为有界并发
-			// (上限 8),每个 issue 写自己的 CommentList,无共享写。
+			// 逐 issue 串行拉评论是 N+1 且最长可跑分钟级;有界并发(上限 8)。
+			// 并发/取消/panic 收编走 oekit syncx.FanInLimitCtx 单源:ctx 取消后
+			// 不再启动新项,panic 进槽可观测;写入的是各自元素的 CommentList。
 			const commentWorkers = 8
-			sem := make(chan struct{}, commentWorkers)
-			var wg sync.WaitGroup
-			for _, iss := range issues {
-				if ctx.Err() != nil {
-					break
-				}
-				sem <- struct{}{}
-				wg.Add(1)
-				async.GoSafe(func() {
-					defer wg.Done()
-					defer func() { <-sem }()
-					comments, cerr := im.ListIssueComments(ctx, repo.PlatformOwner, repo.PlatformRepo, iss.Number)
+			syncx.FanInLimitCtx(ctx, len(issues), commentWorkers,
+				func(ctx context.Context, i int) (struct{}, error) {
+					comments, cerr := im.ListIssueComments(ctx, repo.PlatformOwner, repo.PlatformRepo, issues[i].Number)
 					if cerr == nil {
-						iss.CommentList = comments
+						issues[i].CommentList = comments
 					}
+					return struct{}{}, cerr
 				})
-			}
-			wg.Wait()
 		}
 	}
 
