@@ -2,6 +2,35 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.28.0] - 2026-12-14
+
+### Changed
+
+- **依赖红利深度优化**：
+  - **安全**：agent 事件 sink 接 `observe.RedactSink` + `guardx/logredact`
+    规则，工具入参中的明文凭据（如凭据轮换工具的 credential）在日志与
+    trace 投影中保持掩码。
+  - **ACP 子进程收尸**：`ProbeStdio` 与 `sessionProc.close` 改
+    `procx.WaitOrKill`——每次「测试连接」/每个 ACP 会话的僵尸进程得到
+    回收。
+  - **轨迹投影回收**：会话 janitor 回收时调 `trace.Collector.Reset`，
+    长驻进程内存占用与会话数解耦（会话回收即释放轨迹投影）。
+  - **集群观测与首启**：`cluster.Config.OnWorkerError` 接日志（worker
+    失败可诊断）；`ensureClusterTables` 加 schema 级咨询锁（多副本并发
+    冷启动的 DDL 竞态）。
+  - **webhook 429 退避头**：拒绝响应补 `Retry-After` /
+    `X-RateLimit-Reset`（`AllowWithRetryAfter`，头口径单源）。
+  - **账目错误分诊**：读取到词表外状态用 `invocation.ErrUnknownState`
+    （数据源错误）；Advance 目标状态按内核共享契约保持
+    `ErrIllegalTransition`。
+- **核心库升级到 git-ferry-core v0.79.0**（TD-3 残余收口 + 上游 PushReport
+  结构化判决：受保护分支拒收与目标分歧得到区分，避免误判）。
+
+### Fixed
+
+- payload 取值族委托 `oekit/pkg/convert`（形态收敛单源）；清理死代码与
+  过期注释。
+
 ## [v3.27.1] - 2026-12-14
 
 ### Changed

@@ -437,6 +437,8 @@ github.com/yargevad/filepathx v1.0.0 h1:SYcT+N3tYGi+NvazubCNlvgIPbzAk7i7y2dwg3I5
 github.com/yargevad/filepathx v1.0.0/go.mod h1:BprfX/gpYNJHJfc35GjRRpVcwWXS89gGulUIU5tK3tA=
 github.com/yi-nology/git-ferry-core v0.78.1 h1:wuBcPi3TszvrC2U6q01xfkpof1PKjwgUwsC7Gk4kaRY=
 github.com/yi-nology/git-ferry-core v0.78.1/go.mod h1:jpDF65hbIDeYmoeiIEjg3TGb9A+/gTK89e0pfSV7om8=
+github.com/yi-nology/git-ferry-core v0.79.0 h1:++fAsOjEPJqV+MKjkmk72X6LpUgSErQvKqYEVM+s5jI=
+github.com/yi-nology/git-ferry-core v0.79.0/go.mod h1:jpDF65hbIDeYmoeiIEjg3TGb9A+/gTK89e0pfSV7om8=
 github.com/yi-nology/go-git-platform v1.13.2 h1:YCPL56VqXx5b676K+uPnmouoxWEDPrEf3P4SmVjgA3I=
 github.com/yi-nology/go-git-platform v1.13.2/go.mod h1:9PQkHKxXklwODHWagFQBbCLs/2GJSN2jXG+PQH1kLMI=
 github.com/yi-nology/go-gitcode v0.18.0 h1:86tWK79L+lGOoyf1AoKhYouqXeb26SPvcKI3T1gfPBs=
