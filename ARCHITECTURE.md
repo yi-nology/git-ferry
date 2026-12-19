@@ -338,7 +338,7 @@ func matchBranch(pattern, branch string) bool {
 |---|---|---|
 | 同步任务 | `/api/v1/sync/*` | 任务 CRUD、预览、执行历史 |
 | 仓库 | `/api/v1/repo(s)` | 仓库 CRUD、分支、连通性、批量 |
-| 平台 | `/api/v1/platform(s)` | 平台 CRUD、连通性、仓库清单同步 |
+| 平台 | `/api/v1/platform(s)` | 平台 CRUD、连通性、仓库清单同步（写路由挂 `WriteGuard`，全局资源） |
 | Webhook | `/api/v1/webhook/*` | 规则、事件、平台侧注册 |
 | 运维 | `/api/v1/ops/*` | 健康、盘点、待办、趋势、模板、备份、灾备、审计、审批、漂移、Org 映射 |
 | 镜像 | `/api/v1/mirror/*` | 镜像通道、目标、版本矩阵、校验 |

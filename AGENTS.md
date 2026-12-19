@@ -106,6 +106,15 @@ oekit 的规则见 <https://oekit.github.io/llms.txt>。本仓的落地口径:
    `make apidoc`。
 7. **提交用 `scripts/release-commit.sh`**:多 agent 会话共享同一个 `.git/index`,
    普通 `git commit` 会把别人 staged 的内容一起带走。
+8. **sqlite 下时间比较必须放 Go 侧**:glebarez/sqlite 存储=RFC3339+本地偏移
+   (`T` 分隔),查询参数绑定=空格+UTC —— SQL 层字符串比较必然错位
+   (实测:本地 cutoff 匹配 1 条、UTC cutoff 匹配 0 条)。稳健模式:
+   状态索引小列筛 ID → 内存比时间 → 按 ID UPDATE(参照 mirror/history 的
+   `MarkStuckFailed`);写侧统一 `TruncateDBTime`(UTC),裸日期字符串的
+   过滤在 Go 侧换算 UTC 绝对界再绑定。
+9. **构建产物不入库**:`/git-ferry`(本地 `go build .` 产物,与仓库同名)
+   已 gitignore;`git add -A` 前先 `git status` 核对没有大二进制
+   ——107MB 的提交会被 GitHub 100MB 上限整包拒收。
 
 ## 4. 依赖与发版
 
@@ -129,4 +138,5 @@ go vet ./...
 go test -race ./...
 golangci-lint run
 cd frontend && npm run build:check
+git status          # 核对没有大二进制/他人未提交改动被 add -A 带走(规矩 9/7)
 ```
