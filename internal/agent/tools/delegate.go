@@ -2,17 +2,21 @@ package tools
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/oagentkit/guardx/fence"
 	"github.com/oagentkit/guardx/injectband"
 	"github.com/oekit/concurrency/async"
 
 	"github.com/yi-nology/git-ferry/internal/agent/engine/delegate"
+	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 )
 
 // SessionAppender 可往会话里追加消息的会话(可选能力)。
@@ -31,7 +35,13 @@ const (
 
 // delegateTask 一次委派任务的状态。
 type delegateTask struct {
-	id     string
+	id string
+	// owner 派发者的 authz Principal.UserID;0 = 上下文没有身份
+	// (如部分 MCP 客户端场景),此时回退「登录即可读」的旧行为。
+	owner uint
+	// seq 登记序(单调):prune 按「最旧优先」淘汰要用它 —— ID 是随机串,
+	// 字符串排序与插入序无关,拿 ID 排序会随机删。
+	seq    int64
 	status string
 	result string
 	errMsg string
@@ -54,10 +64,15 @@ func newDelegateTasks() *delegateTasks {
 	return &delegateTasks{tasks: make(map[string]*delegateTask)}
 }
 
-// newTask 登记一个任务。
-func (t *delegateTasks) newTask() *delegateTask {
+// newTask 登记一个任务并绑定派发者。
+//
+// ID 用随机串:自增序列(dtask-1..N)可被枚举,配合无属主校验的轮询端点,
+// 任何登录用户都能翻别人的委派输出(含仓库名/命令输出)。
+func (t *delegateTasks) newTask(owner uint) *delegateTask {
 	task := &delegateTask{
-		id:     fmt.Sprintf("dtask-%d", t.seq.Add(1)),
+		id:     "dtask-" + randomToken(),
+		owner:  owner,
+		seq:    t.seq.Add(1),
 		status: delegateRunning,
 		done:   make(chan struct{}),
 	}
@@ -115,21 +130,35 @@ func (t *delegateTasks) prune(max int) {
 	if len(t.tasks) <= max {
 		return
 	}
-	// 删最早建的(id 递增 ⇒ 早建的在前)
-	ids := make([]string, 0, len(t.tasks))
+	// 按 seq 升序排(最旧优先);候选只含已终态条目(running 已跳过),
+	// 不够删时宁可暂时超限 —— 等在跑的出终态后下一轮 prune 再收。
+	type entry struct {
+		id  string
+		seq int64
+	}
+	ids := make([]entry, 0, len(t.tasks))
 	for id, task := range t.tasks {
 		if task.status == delegateRunning {
 			continue
 		}
-		ids = append(ids, id)
+		ids = append(ids, entry{id: id, seq: task.seq})
 	}
-	slices.Sort(ids)
-	// 需删数 = len(t.tasks)-max;候选只含已终态条目(running 已跳过),
-	// 不够删时宁可暂时超限 —— 等在跑的出终态后下一轮 prune 再收。
+	slices.SortFunc(ids, func(a, b entry) int { return int(a.seq - b.seq) })
 	toDelete := len(t.tasks) - max
 	for i := 0; i < len(ids) && i < toDelete; i++ {
-		delete(t.tasks, ids[i])
+		delete(t.tasks, ids[i].id)
 	}
+}
+
+// randomToken 生成 16 hex 字符的随机串(委派任务 ID 用;不依赖序列,
+// 可枚举的自增 ID 配无属主校验的轮询端点等于把别人的输出开放给全员)。
+func randomToken() string {
+	var b [8]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		// crypto/rand 失败在运行中的系统上近乎不可能;退化用时间戳保底。
+		return strings.ReplaceAll(time.Now().Format("150405.000000000"), ".", "")
+	}
+	return hex.EncodeToString(b[:])
 }
 
 // SetDelegator 注入外部 coding agent 委派执行器(可选)。
@@ -168,7 +197,12 @@ func (r *Registry) delegateIn(ctx context.Context, in delegateInput) (string, er
 			if r.delegator == nil {
 				return errJSON("外部 coding agent 未配置(请在 AI 设置里填 external.agent / external.command)", nil), nil
 			}
-			task := r.tasks.newTask()
+			// 绑定派发者(轮询端点做属主校验用);无身份上下文记 0(回退旧行为)。
+			var owner uint
+			if p, pok := authz.PrincipalFromContext(ctx); pok {
+				owner = p.UserID
+			}
+			task := r.tasks.newTask(owner)
 
 			// **脱离请求 ctx 的取消但保留 values**——收编 async.GoDetached
 			// (concurrency#211 修复落地:v0.31 起 DetachedContext 经
@@ -229,7 +263,7 @@ func (r *Registry) DelegateStatus(taskID string) (map[string]any, bool) {
 	if !ok {
 		return nil, false
 	}
-	res := map[string]any{"status": task.status, "task_id": task.id}
+	res := map[string]any{"status": task.status, "task_id": task.id, "owner": task.owner}
 	switch task.status {
 	case delegateDone:
 		res["result"] = task.result

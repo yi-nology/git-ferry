@@ -216,6 +216,15 @@ func RegisterPlatformWebhook(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, "repo_key and callback_url are required")
 		return
 	}
+	// callback_url/secret 由调用方给,必须先验仓库项目归属(照抄 RuleCreate 模式):
+	// 路由层 ProjectWriteGuard 只挡"完全无写权限"的角色,项目级判定在这里。
+	projectID, ok := projectIDForRepo(ctx, c, req.RepoKey)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "platform-webhook", req.RepoKey) {
+		return
+	}
 
 	wh, err := GetSyncService().RegisterPlatformWebhook(ctx, req.RepoKey, req.CallbackUrl, req.Secret, req.Events)
 	if err != nil {
@@ -265,6 +274,14 @@ func DeletePlatformWebhook(ctx context.Context, c *app.RequestContext) {
 	}
 	if req.RepoKey == "" || req.WebhookId <= 0 {
 		response.BadRequest(c, "repo_key and webhook_id are required")
+		return
+	}
+	// 同 register:删错仓库的 webhook 会静默切断触发链,项目归属必须验。
+	projectID, ok := projectIDForRepo(ctx, c, req.RepoKey)
+	if !ok {
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, projectID, "platform-webhook", req.RepoKey) {
 		return
 	}
 

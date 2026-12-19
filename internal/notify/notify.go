@@ -89,24 +89,26 @@ func (n *Notifier) NotifyRunSync(ev *RunEvent) error {
 	if n.cfg.OnlyFail && ev.Status == "success" {
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), notifyChannelTimeout*4)
-	defer cancel()
 	var errs []error
 	// 与 pushAll 同渠道集;逐渠道独立成败,聚合首个错误供 last_error 落库。
+	// 每渠道传独立 ctx(send* 内部各自限时 8s):旧实现共享一个 4×渠道超时
+	// 的父 ctx,渠道 >4 个时后面渠道拿到的派生 ctx 已过期,错误以
+	// deadline exceeded 落 last_error(重试噪声),「渠道之间互不占预算」
+	// 的声明被父 ctx 打破。
 	for i := range n.cfg.Ntfy {
-		if err := n.sendNtfy(ctx, &n.cfg.Ntfy[i], ev); err != nil {
+		if err := n.sendNtfy(context.Background(), &n.cfg.Ntfy[i], ev); err != nil {
 			logger.Warn("notify ntfy (durable) failed", "error", redactError(err), "url", redactSecretURL(n.cfg.Ntfy[i].URL))
 			errs = append(errs, err)
 		}
 	}
 	for i := range n.cfg.Gotify {
-		if err := n.sendGotify(ctx, &n.cfg.Gotify[i], ev); err != nil {
+		if err := n.sendGotify(context.Background(), &n.cfg.Gotify[i], ev); err != nil {
 			logger.Warn("notify gotify (durable) failed", "error", redactError(err), "url", redactSecretURL(n.cfg.Gotify[i].URL))
 			errs = append(errs, err)
 		}
 	}
 	if n.cfg.Webhook != nil {
-		if err := n.sendWebhook(ctx, n.cfg.Webhook, ev); err != nil {
+		if err := n.sendWebhook(context.Background(), n.cfg.Webhook, ev); err != nil {
 			logger.Warn("notify webhook (durable) failed", "error", redactError(err))
 			errs = append(errs, err)
 		}

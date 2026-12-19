@@ -128,6 +128,10 @@ func AIChat(ctx context.Context, c *app.RequestContext) {
 	// 角色**跟着 ctx 往后走**:助手链路的工具是进程内直调 core service,
 	// 不过路由守卫 —— 工具层要自己判角色(尤其「强制推送」要 admin)。
 	ctx = authz.WithRole(ctx, GetAuthRole(c))
+	// Principal 一并注入:委派任务要绑派发者(轮询端点做属主校验)。
+	if p, ok := GetPrincipal(c); ok {
+		ctx = authz.WithPrincipal(ctx, p)
+	}
 	r := getAgentRunner()
 	if r == nil {
 		response.Error(c, consts.StatusNotImplemented, "ai_disabled")

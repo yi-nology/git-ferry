@@ -23,13 +23,16 @@ func Register(r *server.Hertz) {
 			_v1 := _api.Group("/v1", _v1Mw()...)
 			_v1.GET("/platform", append(_getplatformMw(), git_sync.GetPlatform)...)
 			_platform := _v1.Group("/platform", _platformMw()...)
-			_platform.POST("/create", append(_createplatformMw(), git_sync.CreatePlatform)...)
-			_platform.POST("/delete", append(_deleteplatformMw(), git_sync.DeletePlatform)...)
+			// 平台写路由 RBAC(对齐 ops 治理面):平台是全局资源,凭据/代理/
+			// api_url 一改,该平台后续所有同步流量跟着走 —— 只读角色必须
+			// 挡在路由层(此前整族裸奔,OIDC 默认 readonly 即可改写)。
+			_platform.POST("/create", append(_createplatformMw(), git_sync.WriteGuard(), git_sync.CreatePlatform)...)
+			_platform.POST("/delete", append(_deleteplatformMw(), git_sync.WriteGuard(), git_sync.DeletePlatform)...)
 			_platform.GET("/repos", append(_listplatformreposMw(), git_sync.ListPlatformRepos)...)
-			_platform.POST("/set-default", append(_setdefaultplatformMw(), git_sync.SetDefaultPlatform)...)
-			_platform.POST("/sync-repos", append(_syncplatformreposMw(), git_sync.SyncPlatformRepos)...)
-			_platform.POST("/test", append(_testplatformconnectionMw(), git_sync.TestPlatformConnection)...)
-			_platform.POST("/update", append(_updateplatformMw(), git_sync.UpdatePlatform)...)
+			_platform.POST("/set-default", append(_setdefaultplatformMw(), git_sync.WriteGuard(), git_sync.SetDefaultPlatform)...)
+			_platform.POST("/sync-repos", append(_syncplatformreposMw(), git_sync.WriteGuard(), git_sync.SyncPlatformRepos)...)
+			_platform.POST("/test", append(_testplatformconnectionMw(), git_sync.WriteGuard(), git_sync.TestPlatformConnection)...)
+			_platform.POST("/update", append(_updateplatformMw(), git_sync.WriteGuard(), git_sync.UpdatePlatform)...)
 			_v1.GET("/platforms", append(_listplatformsMw(), git_sync.ListPlatforms)...)
 			_v1.GET("/repo", append(_repogetMw(), git_sync.RepoGet)...)
 			_repo := _v1.Group("/repo", _repoMw()...)
@@ -148,9 +151,12 @@ func Register(r *server.Hertz) {
 				}
 				{
 					_platform0 := _webhook.Group("/platform", _platform0Mw()...)
-					_platform0.POST("/delete", append(_deleteplatformwebhookMw(), git_sync.DeletePlatformWebhook)...)
+					// 注册/删除是写操作,且 callback_url/secret 由调用方给:
+					// 不挡的话任意认证用户可把 payload 引到自己的端点(外泄),
+					// 或删掉现存 webhook 静默切断触发链(对齐 rule 路由同款守卫)。
+					_platform0.POST("/delete", append(_deleteplatformwebhookMw(), git_sync.ProjectWriteGuard(), git_sync.DeletePlatformWebhook)...)
 					_platform0.GET("/list", append(_listplatformwebhooksMw(), git_sync.ListPlatformWebhooks)...)
-					_platform0.POST("/register", append(_registerplatformwebhookMw(), git_sync.RegisterPlatformWebhook)...)
+					_platform0.POST("/register", append(_registerplatformwebhookMw(), git_sync.ProjectWriteGuard(), git_sync.RegisterPlatformWebhook)...)
 				}
 			}
 		}

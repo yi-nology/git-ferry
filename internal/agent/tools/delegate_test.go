@@ -233,13 +233,13 @@ func (s *appendingScope) messages() []string {
 func TestDelegateTasks_PruneSkipsRunning(t *testing.T) {
 	dt := newDelegateTasks()
 	// 3 条已终态 + 1 条 running(最旧)
-	old := dt.newTask()
+	old := dt.newTask(0)
 	old.status = delegateDone
-	mid := dt.newTask()
+	mid := dt.newTask(0)
 	mid.status = delegateFailed
-	newer := dt.newTask()
+	newer := dt.newTask(0)
 	newer.status = delegateDone
-	live := dt.newTask() // running,保持
+	live := dt.newTask(0) // running,保持
 	_ = newer
 
 	dt.prune(2)
@@ -258,11 +258,11 @@ func TestDelegateTasks_PruneSkipsRunning(t *testing.T) {
 
 	// 候选不足的极端:全部 running ⇒ 宁可超限也不误删。
 	dt2 := newDelegateTasks()
-	liveA := dt2.newTask()
+	liveA := dt2.newTask(0)
 	_ = liveA
-	liveB := dt2.newTask()
+	liveB := dt2.newTask(0)
 	_ = liveB
-	liveC := dt2.newTask()
+	liveC := dt2.newTask(0)
 	_ = liveC
 	dt2.prune(1)
 	dt2.mu.Lock()

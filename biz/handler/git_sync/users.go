@@ -87,9 +87,22 @@ func ListUsers(ctx context.Context, c *app.RequestContext) {
 		response.Biz(c, response.NewBizError(500, err.Error()))
 		return
 	}
+	// 批量取角色(一条 IN 查询):逐人 EffectiveRole 是 N+1(上限 200 行 ×
+	// 每行 1-2 条查询)。单个查询失败时回退逐人(保持可用,只慢)。
+	ids := make([]uint, 0, len(list))
+	for _, u := range list {
+		ids = append(ids, u.ID)
+	}
+	roles, err := svc.Auth().EffectiveRoles(ctx, ids)
+	if err != nil {
+		roles = nil
+	}
 	out := make([]userDTO, 0, len(list))
 	for _, u := range list {
-		role, _ := svc.Auth().EffectiveRole(ctx, u.ID)
+		role, ok := roles[u.ID]
+		if !ok {
+			role, _ = svc.Auth().EffectiveRole(ctx, u.ID)
+		}
 		out = append(out, userDTOFrom(u, role))
 	}
 	response.Success(c, map[string]any{"list": out, "total": total})

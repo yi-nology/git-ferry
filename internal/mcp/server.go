@@ -48,6 +48,10 @@ func Handler(regFn func() *tools.Registry) app.HandlerFunc {
 		// 角色**跟着 ctx 往后走**:工具层要判角色
 		// (危险工具、强制推送都需要知道调用者是谁)。
 		ctx = authz.WithRole(ctx, gitsync.GetAuthRole(c))
+		// Principal 一并注入:委派任务要绑派发者(轮询端点做属主校验)。
+		if p, ok := gitsync.GetPrincipal(c); ok {
+			ctx = authz.WithPrincipal(ctx, p)
+		}
 		// **确认由客户端负责**:MCP 客户端在把工具调用发过来之前,
 		// 自己就已经向用户展示并征求过同意了;MCP 又是无状态的,
 		// 服务端这边「登记待确认」的令牌无处可去,危险工具会直接不可用。

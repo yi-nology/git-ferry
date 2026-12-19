@@ -92,7 +92,10 @@ func CustomizedRegister(r *server.Hertz) {
 	directoryAPI.GET("/users", git_sync.UserDirectory)
 
 	// AI 助手（未启用时 handler 返回 501;鉴权与业务 API 同强度）
-	ai := r.Group("/api/v1/ai", routergitsync.AuthMiddleware())
+	// 四件套对齐其余分组:审计统一取 X-Request-ID(缺了恒为空),
+	// ai/config 与 /trace 的响应必须 no-store(可被中间层缓存),慢请求要有 Warn 日志。
+	ai := r.Group("/api/v1/ai",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
 	ai.GET("/status", git_sync.AIStatus)
 	// 会话执行轨迹(八问):进程内存态,重启即清;session_id 走 query。
 	ai.GET("/trace", git_sync.AITrace)
@@ -111,7 +114,8 @@ func CustomizedRegister(r *server.Hertz) {
 	// MCP Streamable HTTP：与 eino 工具**同表**(经 git_sync.MCPToolsRegistry
 	// 惰性解析,与对话引擎同一份 tools.Registry —— 策略/委派任务板单源),
 	// 供 Claude Code / Cursor 直连。
-	mcpGroup := r.Group("/mcp", routergitsync.AuthMiddleware())
+	mcpGroup := r.Group("/mcp",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
 	mcpGroup.GET("", mcp.Status(git_sync.MCPToolsRegistry()))
 	mcpGroup.POST("", mcp.Handler(git_sync.MCPToolsRegistry()))
 
@@ -132,7 +136,10 @@ func CustomizedRegister(r *server.Hertz) {
 	}
 
 	// 失败补偿与治理(鉴权 + 写操作 RBAC)
-	ops := r.Group("/api/v1/ops", routergitsync.AuthMiddleware())
+	// 四件套对齐其余分组(此前缺 requestid/NoStore/请求日志:
+	// 约 70 条 ops 路由的审计 RequestID 恒为空)。
+	ops := r.Group("/api/v1/ops",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
 	ops.GET("/health-score", git_sync.HealthScore)
 	ops.GET("/todo", git_sync.OpsTodo)
 	ops.GET("/overview", git_sync.SyncOverview)

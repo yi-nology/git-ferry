@@ -98,6 +98,10 @@ func New(cfg Config, extra ...app.HandlerFunc) *server.Hertz {
 	h := server.Default(
 		server.WithHostPorts(fmt.Sprintf("%s:%d", host, port)),
 		server.WithMaxRequestBodySize(maxBody),
+		// 排空窗口 9s(略小于 bootstrap 的 10s 预算):hertz 缺省 5s 会把
+		// 分钟级 AI SSE 对话在发版/重启时硬切断流,bootstrap 多给的 5s 白给
+		// (oekit bootstrap 文档明确要求显式设置且小于预算)。
+		server.WithExitWaitTime(9*time.Second),
 	)
 	h.Use(Recovery())
 	// gzip 排除 AI SSE 路径:压缩层缓冲与流式 flush 语义相性差,

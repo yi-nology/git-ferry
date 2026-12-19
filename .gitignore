@@ -93,3 +93,6 @@ go.work*
 
 # 本地编译产物(cmd/apidoc 生成的 OpenAPI 文档工具)
 /apidoc
+
+# 本地 go build 产物(与仓库同名)
+/git-ferry

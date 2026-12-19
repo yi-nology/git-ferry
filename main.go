@@ -119,8 +119,18 @@ func main() {
 			serve.ExitOnFail("创建首管理员失败", berr)
 		}
 		if generated {
-			logger.Warn("bootstrap admin password generated — 登录后立即修改",
-				"username", username, "password", pw)
+			// 随机密码落 0600 文件而不是日志:logx 的 secretLogKeys 含 "password",
+			// 打日志恒被掩码成 ***,没人能看到 ⇒ 无共享 Key 的首启直接全员锁死。
+			// 文件在 data/(运行时目录);首次登录改密后即可删除。
+			pwFile := "data/bootstrap-admin-password.txt"
+			//nolint:gosec // G703:路径是编译期常量(非用户输入),污点分析误报
+			if werr := os.WriteFile(pwFile, []byte(username+":"+pw+"\n"), 0o600); werr != nil {
+				logger.Error("bootstrap admin password 写盘失败,首登凭据以环境变量为准",
+					"path", pwFile, "error", werr)
+			} else {
+				logger.Warn("bootstrap admin password generated — 见文件,登录后立即修改并删除",
+					"username", username, "file", pwFile)
+			}
 		}
 	}
 
@@ -261,10 +271,18 @@ func main() {
 		hb.Start(watchCtx)
 	}
 
+	// server 全局 body 上限与 webhook 限值解耦:webhook.max_body_size 只管
+	// webhook 端点(端点内另行精确限制),全局上限只允许被抬高、不被调小 ——
+	// 否则把该值调小(如 1MB)会连坐 AI chat / metadata-restore / 批量导入
+	// 全部 413,而配置名看起来只与 webhook 相关,排障方向完全错位。
+	serverBody := shellCfg.Webhook.MaxBodySize
+	if serverBody < 10<<20 {
+		serverBody = 10 << 20
+	}
 	h := serve.New(serve.Config{
 		Host:        shellCfg.Server.Host,
 		Port:        shellCfg.Server.Port,
-		MaxBodySize: shellCfg.Webhook.MaxBodySize,
+		MaxBodySize: serverBody,
 	}, git_sync.MetricsMiddleware())
 
 	cleanup := func() {
