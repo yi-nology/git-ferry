@@ -2,6 +2,46 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.30.0] - 2026-12-19
+
+### Changed
+
+- **AI 执行类工具改异步受理**：`run_task`/`retry_sync_run`/`rebuild_task`
+  受理后立即回 `accepted` 并引导用 `list_sync_history` 查询结果——同步
+  执行可能分钟级，回合内同步等待会占死会话串行闸，且 SSE 经代理 60s 一刀切,
+  ctx 级联取消会把执行拦腰打断（HTTP 侧 RunTask 早已因此走异步）。
+- **ACP 回合忙标记盖住整个回合**：`beginTurn/endTurn` 挪进事件 goroutine
+  ——旧实现挂在 Run 栈帧的 defer 上，Run 同步返回即执行，inFlight 整个回合
+  恒为 0：MaxProcs 打满时会逐出正在跑回合的进程、idle 回收也可能在回合
+  中途杀掉进程（「工具调用到一半断了」）。
+- **会话串行闸收敛到 `syncx.KeyedGate`**：内置引擎与集群引擎的手写
+  `map[string]chan` 档位表改单源实现（ctx 可取消排队、空闲档位经
+  ResetTrace 回收）——旧表只增不减,长驻进程随历史会话数慢性泄漏。
+- **acpx 后端补齐与原生 ACP 同口径的约束**：同会话回合串行闸
+  （并发 prompt 两个 acpx 进程会互相覆盖磁盘会话记录）+ `ensureSession`
+  20s 超时（对齐 closeSession;外层无 deadline 时回合同样有界）。
+- **会话重建锁外单飞**：重建钩子（cluster 后端含 PG I/O,最坏 5s）挪到
+  store 锁外、按 id 单飞（oekit singleflight）——PG 抖动 5s 内所有会话的
+  Get/Append 全部停摆在同一把锁上的口子补上；同 id 并发 Get 只重建一次的
+  原子性保持。
+- **MCP 端点与对话引擎共用同一份工具注册表**：经 `MCPToolsRegistry` 惰性
+  解析（热重建后拿到新引擎的注册表）——旧实现自建第二份：进程级策略
+  （SetPolicy）只对引擎侧生效、MCP 派发的 ai_code_delegate 落在另一张
+  任务板,HTTP 轮询端点查不到。
+- **运维概览去 N+1**：失败巡检改用 core `ListRecentRuns` 一次取全局最近
+  已终态 run（轻量列）,Go 侧滤失败——旧实现「全部任务分页 × 每任务
+  ListHistory」健康部署每次刷新 ≈ 500 次查询。
+- **记忆库原子写**：`ai-memory.json` 改 tmp+rename（对齐 SettingsStore）
+  ——全量重写覆写在中途崩溃会留半截文件,下次启动反序列化失败 ⇒
+  整个 AI 功能 disabled at boot,只能手工删文件恢复。
+- **工具大输出落盘 TTL**：`data/ai-tool-output` 按进程启动一次的 janitor
+  按 mtime 清理（7 天,对齐 agentstore 口径）——旧实现只写不删,磁盘无界。
+- **委派任务表 prune 跳过 running**：登记表超限时只淘汰最旧的已终态条目,
+  在跑的条目即使最旧也保留（删了它,用户轮询结果会得到「任务不存在」,
+  而它其实还在跑、结果静默丢失）。
+- **依赖**：go-git-platform v1.15.1 同步升级（GitLab client v3.70 panic
+  修复、go-git v5.19.5、oekit/pkg v0.83.0、x/crypto v0.62.0 随 MVS 带入）。
+
 ## [v3.29.0] - 2026-12-14
 
 ### Changed
