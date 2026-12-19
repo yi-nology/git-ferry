@@ -2,6 +2,40 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.31.0] - 2026-12-20
+
+### Changed
+
+- **平台管理路由接上写权限闸**:`/api/v1/platform` 六条写路由(create/delete/
+  update/set-default/sync-repos/test)挂 `WriteGuard()`——平台是全局资源,
+  凭据/代理/api_url 一改,该平台后续所有同步流量跟着走;此前整族仅登录即可调,
+  OIDC 默认只读角色也能把 ProxyURL 指到外部代理或换掉 token。
+- **平台 webhook 注册/删除接上项目写权限**:路由 `ProjectWriteGuard()` +
+  handler 内仓库项目归属校验(对齐 rule 路由同款)——callback_url/secret
+  由调用方给,身份核验过了才能把 push payload 引到给定端点。
+- **委派任务属主校验 + 随机 ID**:派发绑定 Principal.UserID,轮询端点比对
+  属主(与「不存在」同响应,无存在性提示);任务 ID 从自增序列改为随机串
+  (自增 ID 可枚举,配无属主校验的轮询端点等于把别人的输出开放给全员;
+  owner=0 的历史形态回退「登录即可读」)。
+- **ai/mcp/ops 三组路由补齐 requestid/NoStore/请求日志**:审计统一取
+  X-Request-ID(缺了恒为空),ai/config 与 /trace 的响应须 no-store,
+  慢请求/5xx 有 Warn 日志。
+- **webhook body 上限与全局上限解耦**:webhook 配置只管 webhook 端点,
+  全局上限只允许被抬高(下限 10MB)——调小 webhook 限值曾连坐 AI chat/
+  metadata-restore/批量导入全部 413。
+- **HTTP 排空窗口 9s**(略小于 bootstrap 10s 预算):hertz 缺省 5s 会把
+  分钟级 AI SSE 对话在发版/重启时硬切断流。
+- **bootstrap 随机密码落 0600 文件**:日志的 secretLogKeys 含 "password",
+  打日志恒被掩码 ⇒ 无共享 Key 的首启直接全员锁死;现写入
+  `data/bootstrap-admin-password.txt`,日志只报路径。
+- **通知渠道预算独立**:durable 同步形态每渠道独立 ctx(send* 内部各自
+  限时 8s)——共享父 ctx 的 4× 渠道超时在渠道多于 4 个时让后面渠道拿到
+  已过期的派生 ctx,错误以 deadline exceeded 落 last_error(重试噪声)。
+- **用户列表批量取角色**:core `EffectiveRoles` 一条 IN 查询(单条失败
+  回退逐人),逐人 EffectiveRole 的 N+1 收口。
+- **核心库升级到 git-ferry-core v0.81.0**(冷备加密 fail-closed/审计时间
+  窗口 UTC 对齐/LIKE 转义/演练链互斥/outbox 无受众老化闭环)。
+
 ## [v3.30.0] - 2026-12-19
 
 ### Changed
