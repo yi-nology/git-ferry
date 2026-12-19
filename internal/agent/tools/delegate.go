@@ -105,6 +105,10 @@ func (t *delegateTasks) get(id string) (delegateTask, bool) {
 const maxDelegateTasks = 100
 
 // prune 清理过量的任务记录(防登记表无限涨)。
+//
+// running 的条目**永不回收**:委派任务可能跑几分钟,删了正在跑的,用户轮询
+// ai_delegate_result 会得到"任务不存在或已过期",而它其实还在跑(后续
+// finish 写的是脱钩结构,结果静默丢失)。宁可暂时超限,等它出终态。
 func (t *delegateTasks) prune(max int) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -113,11 +117,17 @@ func (t *delegateTasks) prune(max int) {
 	}
 	// 删最早建的(id 递增 ⇒ 早建的在前)
 	ids := make([]string, 0, len(t.tasks))
-	for id := range t.tasks {
+	for id, task := range t.tasks {
+		if task.status == delegateRunning {
+			continue
+		}
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
-	for i := 0; i < len(t.tasks)-max; i++ {
+	// 需删数 = len(t.tasks)-max;候选只含已终态条目(running 已跳过),
+	// 不够删时宁可暂时超限 —— 等在跑的出终态后下一轮 prune 再收。
+	toDelete := len(t.tasks) - max
+	for i := 0; i < len(ids) && i < toDelete; i++ {
 		delete(t.tasks, ids[i])
 	}
 }

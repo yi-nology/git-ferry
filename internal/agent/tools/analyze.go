@@ -269,13 +269,14 @@ func (r *Registry) rebuildIn(ctx context.Context, in rebuildInput) (string, erro
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败"}), nil
 		}
-		// 触发一次同步即等价 rebuild(壳层会清 workdir);此处直接 RunTaskWithTrigger
-		if err := r.svc.RunTaskWithTrigger(ctx, in.TaskKey, "ai_rebuild", nil); err != nil {
+		// 触发一次同步即等价 rebuild(壳层会清 workdir);异步受理 ——
+		// 同步执行分钟级,回合内等待会被 SSE 代理 60s 超时连坐掐断。
+		if err := r.svc.RunTaskAsync(in.TaskKey, "ai_rebuild", nil); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": err.Error()}), nil
 		}
 		return marshalJSON(map[string]any{
-			"status":   "ok",
-			"message":  "已触发全量重建",
+			"status":   "accepted",
+			"message":  "全量重建已受理(异步执行),用 list_sync_history 查询结果",
 			"task_key": in.TaskKey,
 		}), nil
 	})

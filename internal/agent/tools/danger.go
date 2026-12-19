@@ -173,10 +173,17 @@ func (r *Registry) runTask(ctx context.Context, in runTaskInput) (string, error)
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败: " + err.Error()}), nil
 		}
-		if err := r.svc.RunTaskWithTrigger(ctx, in.TaskKey, "ai_agent", nil); err != nil {
-			return marshalJSON(map[string]any{"status": "failed", "error": "同步执行失败: " + err.Error()}), nil
+		// 异步受理:同步执行可能分钟级,回合内同步等会占死会话闸,且
+		// SSE 经代理 60s 一掐,ctx 级联取消会把执行拦腰打断(HTTP 侧 RunTask
+		// 早已因此走异步)。nil=已受理,结果看执行历史。
+		if err := r.svc.RunTaskAsync(in.TaskKey, "ai_agent", nil); err != nil {
+			return marshalJSON(map[string]any{"status": "failed", "error": "触发同步失败: " + err.Error()}), nil
 		}
-		return `{"status":"ok","message":"同步已执行完成,详情见任务历史"}`, nil
+		return marshalJSON(map[string]any{
+			"status":   "accepted",
+			"message":  "同步已受理(异步执行),用 list_sync_history 查询结果",
+			"task_key": in.TaskKey,
+		}), nil
 	})
 }
 

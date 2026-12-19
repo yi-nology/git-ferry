@@ -8,6 +8,7 @@ import (
 
 	"github.com/oekit/authx/uidgen"
 	"github.com/oekit/concurrency/loop"
+	"github.com/oekit/concurrency/singleflight"
 	strutil "github.com/yi-nology/git-ferry-core/pkg/strutil"
 	"github.com/yi-nology/git-ferry/internal/agent/engine"
 )
@@ -61,9 +62,18 @@ type SessionStore struct {
 	// 内存 miss/过期时把检查点历史投影回来,同一 session_id 继续聊。
 	// nil = 旧行为(重启即 404)。
 	rebuilder func(id string) (msgs []Message, permMode string, ok bool)
+	// rebuilds 重建单飞(按 id):同 id 并发 Get 只重建一次;重建的
+	// PG/磁盘 I/O 在锁外跑,不阻塞其它会话(见 Get 注释)。
+	rebuilds *singleflight.Flight[rebuiltSession]
 	// onEvict 可选回收钩子:janitor 删除过期会话后回调(后端用于丢弃
 	// 该会话的轨迹投影,防长驻进程内存随会话数无界增长)。nil = 不回调。
 	onEvict func(id string)
+}
+
+// rebuiltSession 重建产物(单飞跨 goroutine 传递的最小载荷)。
+type rebuiltSession struct {
+	msgs     []Message
+	permMode string
 }
 
 func NewSessionStore(ttl time.Duration, maxRounds int) *SessionStore {
@@ -71,6 +81,7 @@ func NewSessionStore(ttl time.Duration, maxRounds int) *SessionStore {
 		sessions:  make(map[string]*Session),
 		ttl:       ttl,
 		maxRounds: maxRounds,
+		rebuilds:  singleflight.New[rebuiltSession](),
 	}
 }
 
@@ -103,31 +114,48 @@ func (st *SessionStore) SetOnEvict(fn func(id string)) {
 // 把历史投影回来(同一 session_id 继续聊,拿到全新 TTL);重建也不成立
 // 才 ErrSessionNotFound。过期的内存行先删再重建,不留半截状态。
 //
-// 重建在锁内执行:rebuilder 只做一次检查点读(无 SessionStore 重入),
-// 换取「同 id 并发 Get 只重建一次」的原子性。
+// 重建在**锁外**单飞执行(oekit singleflight,按 id 单飞):cluster 后端的
+// rebuilder 含 PG I/O(最坏 5s 超时),锁内执行会把所有会话的
+// Get/Append/Snapshot 全部停摆在同一把 store 锁上(PG 抖动放大成全局停摆)。
+// 单飞保留「同 id 并发 Get 只重建一次」的原子性 —— 与旧锁内实现等价,
+// 但其余会话不持锁、互不受影响。
 func (st *SessionStore) Get(id string) (*Session, error) {
 	st.mu.Lock()
-	defer st.mu.Unlock()
 	s, ok := st.sessions[id]
 	if ok {
 		if time.Since(s.LastAt) <= st.ttl {
+			st.mu.Unlock()
 			return s, nil
 		}
 		delete(st.sessions, id) // 过期即删;重建成功则以全新 TTL 回注
 	}
-	if st.rebuilder == nil {
+	rebuilder := st.rebuilder
+	st.mu.Unlock()
+	if rebuilder == nil {
 		return nil, ErrSessionNotFound
 	}
-	msgs, permMode, built := st.rebuilder(id)
-	if !built {
-		return nil, ErrSessionNotFound
+	got, err := st.rebuilds.Do(context.Background(), id, func(context.Context) (rebuiltSession, error) {
+		msgs, permMode, built := rebuilder(id)
+		if !built {
+			return rebuiltSession{}, ErrSessionNotFound
+		}
+		// 与 Append 同口径:超限淘汰最旧,重建出的输入面不比活跃会话宽。
+		if maxMsgs := st.maxRounds * 2; len(msgs) > maxMsgs {
+			msgs = msgs[len(msgs)-maxMsgs:]
+		}
+		return rebuiltSession{msgs: msgs, permMode: permMode}, nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	// 与 Append 同口径:超限淘汰最旧,重建出的输入面不比活跃会话宽。
-	if maxMsgs := st.maxRounds * 2; len(msgs) > maxMsgs {
-		msgs = msgs[len(msgs)-maxMsgs:]
+	// 回注前复查:单飞等待方可能发现首个调用方已回注(或期间有新消息)。
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if s, ok := st.sessions[id]; ok {
+		return s, nil
 	}
 	now := time.Now()
-	s = &Session{ID: id, Messages: msgs, CreatedAt: now, LastAt: now, permMode: permMode, store: st}
+	s = &Session{ID: id, Messages: got.msgs, CreatedAt: now, LastAt: now, permMode: got.permMode, store: st}
 	st.sessions[id] = s
 	return s, nil
 }

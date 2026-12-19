@@ -161,6 +161,13 @@ func (m *Mock) RunTaskWithTrigger(_ context.Context, taskKey, _ string, _ *uint)
 	return m.RunTaskErr
 }
 
+func (m *Mock) RunTaskAsync(taskKey, _ string, _ *uint) error {
+	m.mu.Lock()
+	m.lastRunTaskKey = taskKey
+	m.mu.Unlock()
+	return m.RunTaskErr
+}
+
 // RunTaskKey 返回最近一次触发同步的任务 key(-race 下并发安全)。
 func (m *Mock) RunTaskKey() string {
 	m.mu.Lock()

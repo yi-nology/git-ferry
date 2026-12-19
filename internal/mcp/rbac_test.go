@@ -23,7 +23,7 @@ func doRPCAs(t *testing.T, reg *tools.Registry, role gitsync.Role, payload strin
 	body.Request.SetBody([]byte(payload))
 	body.Request.Header.SetMethod(consts.MethodPost)
 	gitsync.SetAuthRole(body, role)
-	Handler(reg)(context.Background(), body)
+	Handler(func() *tools.Registry { return reg })(context.Background(), body)
 	var resp jsonrpcResp
 	if err := json.Unmarshal(body.Response.Body(), &resp); err != nil {
 		t.Fatalf("unmarshal %s: %v", body.Response.Body(), err)

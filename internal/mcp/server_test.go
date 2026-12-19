@@ -22,7 +22,7 @@ func doRPC(t *testing.T, reg *tools.Registry, payload string) jsonrpcResp {
 	body := app.NewContext(0)
 	body.Request.SetBody([]byte(payload))
 	body.Request.Header.SetMethod(consts.MethodPost)
-	Handler(reg)(context.Background(), body)
+	Handler(func() *tools.Registry { return reg })(context.Background(), body)
 	raw := body.Response.Body()
 	var resp jsonrpcResp
 	if err := json.Unmarshal(raw, &resp); err != nil {
@@ -74,7 +74,7 @@ func TestMCP_UnknownMethod(t *testing.T) {
 
 func TestStatus(t *testing.T) {
 	c := app.NewContext(0)
-	Status(newTestRegistry())(context.Background(), c)
+	Status(newTestRegistry)(context.Background(), c)
 	if c.Response.StatusCode() != http.StatusOK {
 		t.Fatalf("status=%d", c.Response.StatusCode())
 	}

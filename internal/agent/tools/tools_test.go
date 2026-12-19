@@ -159,7 +159,7 @@ func TestRunTask_ExecutesAfterConfirmation(t *testing.T) {
 	sc.MarkConsumed("run_task", `{"task_key":"t1"}`)
 	out, err := reg.ByName("run_task").InvokableRun(ctx, `{"task_key":"t1"}`)
 	require.NoError(t, err)
-	assert.Contains(t, out, `"status":"ok"`)
+	assert.Contains(t, out, `"status":"accepted"`, "异步受理语义")
 	assert.Equal(t, "t1", m.RunTaskKey())
 }
 

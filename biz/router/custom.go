@@ -8,7 +8,6 @@ import (
 	handler "github.com/yi-nology/git-ferry/biz/handler"
 	"github.com/yi-nology/git-ferry/biz/handler/git_sync"
 	routergitsync "github.com/yi-nology/git-ferry/biz/router/git_sync"
-	"github.com/yi-nology/git-ferry/internal/agent/tools"
 	"github.com/yi-nology/git-ferry/internal/gitserve"
 	"github.com/yi-nology/git-ferry/internal/mcp"
 	"github.com/yi-nology/git-ferry/internal/pkg/swagger"
@@ -109,11 +108,12 @@ func CustomizedRegister(r *server.Hertz) {
 	// 外部 agent 委派是异步的(确认后立刻返回任务 ID)⇒ 前端轮询取结果
 	ai.GET("/delegate/:task_id", git_sync.AIDelegateStatus)
 
-	// MCP Streamable HTTP：与 eino 工具同表，供 Claude Code / Cursor 直连
+	// MCP Streamable HTTP：与 eino 工具**同表**(经 git_sync.MCPToolsRegistry
+	// 惰性解析,与对话引擎同一份 tools.Registry —— 策略/委派任务板单源),
+	// 供 Claude Code / Cursor 直连。
 	mcpGroup := r.Group("/mcp", routergitsync.AuthMiddleware())
-	mcpReg := tools.NewRegistry(git_sync.GetSyncService())
-	mcpGroup.GET("", mcp.Status(mcpReg))
-	mcpGroup.POST("", mcp.Handler(mcpReg))
+	mcpGroup.GET("", mcp.Status(git_sync.MCPToolsRegistry()))
+	mcpGroup.POST("", mcp.Handler(git_sync.MCPToolsRegistry()))
 
 	// Git Smart HTTP 只读（配置 git_serve.enabled 后开启）
 	if git_sync.GitServeEnabled() {

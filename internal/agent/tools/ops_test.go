@@ -68,7 +68,7 @@ func TestRetrySyncRun_RequiresConfirmFirst(t *testing.T) {
 	sc.MarkConsumed("retry_sync_run", `{"task_key":"t1"}`)
 	out, err = reg.ByName("retry_sync_run").InvokableRun(ctx, `{"task_key":"t1"}`)
 	require.NoError(t, err)
-	assert.Contains(t, out, `"status":"ok"`)
+	assert.Contains(t, out, `"status":"accepted"`, "异步受理语义")
 	assert.Equal(t, "t1", m.RunTaskKey())
 }
 

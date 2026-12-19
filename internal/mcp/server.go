@@ -39,8 +39,12 @@ type rpcError struct {
 }
 
 // Handler POST /mcp — JSON-RPC（initialize / tools/list / tools/call / ping）。
-func Handler(reg *tools.Registry) app.HandlerFunc {
+//
+// regFn 惰性解析注册表:MCP 与对话引擎共用同一份(策略/委派任务板单源),
+// AI 热重建(设置页换后端)后拿到的是新引擎的注册表。
+func Handler(regFn func() *tools.Registry) app.HandlerFunc {
 	return func(ctx context.Context, c *app.RequestContext) {
+		reg := regFn()
 		// 角色**跟着 ctx 往后走**:工具层要判角色
 		// (危险工具、强制推送都需要知道调用者是谁)。
 		ctx = authz.WithRole(ctx, gitsync.GetAuthRole(c))
@@ -102,8 +106,9 @@ func Handler(reg *tools.Registry) app.HandlerFunc {
 }
 
 // Status GET /mcp — 能力探测（CLI/连通性检查）。
-func Status(reg *tools.Registry) app.HandlerFunc {
+func Status(regFn func() *tools.Registry) app.HandlerFunc {
 	return func(_ context.Context, c *app.RequestContext) {
+		reg := regFn()
 		response.Success(c, map[string]any{
 			"protocol": protocolVersion,
 			"tools":    len(reg.Names()),

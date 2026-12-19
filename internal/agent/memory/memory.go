@@ -196,7 +196,14 @@ func (s *Store) persistLocked() error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(s.path, data, 0o600)
+	// tmp+rename 原子写,对齐 SettingsStore.persist:每次 Remember/Forget 都全量
+	// 重写 JSON,直写覆写在中途崩溃/断电会留下半截文件 ⇒ 下次启动反序列化
+	// 失败 ⇒ buildRunner 报错 ⇒ 整个 AI 功能 disabled at boot(只能手工删文件)。
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
 }
 
 func mergeTags(a, b []string) []string {

@@ -39,6 +39,10 @@ type SyncService interface {
 	CountTasksByStatus() (map[string]int64, error)
 	HealthCheck() map[string]string
 	RunTaskWithTrigger(ctx context.Context, taskKey, trigger string, webhookEventID *uint) error
+	// RunTaskAsync 异步受理一次同步:nil=已受理,分钟级执行不占调用方,
+	// 结果见执行历史。AI 工具必须走它 —— SSE 链路上代理 60s 一刀切,
+	// 同步执行会被 ctx 级联取消掐断在半途(HTTP 侧 RunTask 同款理由)。
+	RunTaskAsync(taskKey, trigger string, webhookEventID *uint) error
 
 	// 历史同步(histsync):**通道优先** —— 配置在通道里,执行按 channel id 进行。
 	// 与镜像中心的身份镜像模式并存,语义不同。

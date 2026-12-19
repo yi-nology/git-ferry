@@ -224,6 +224,15 @@ type PolicyBinder interface {
 	SetPolicy(p *tools.Policy)
 }
 
+// ToolsRegistryHolder 后端可选能力:暴露与对话同一份工具注册表。
+//
+// MCP 端点必须共享它(而不是自建第二份):权限策略(SetPolicy)与
+// ai_code_delegate 的委派任务板都要单源 —— 分叉的话,进程级策略只对
+// 引擎侧生效、MCP 派发的委派任务 HTTP 轮询端点查不到。
+type ToolsRegistryHolder interface {
+	ToolsRegistry() *tools.Registry
+}
+
 // Readiness 可选:后端的**静态就位性**(快,不启动进程、不消耗额度)。
 //
 // 与「测试连接」分工:Readiness 只答「装没装」(状态接口用);

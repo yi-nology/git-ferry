@@ -206,7 +206,7 @@ func TestAIChat_ConfirmFlow(t *testing.T) {
 
 	assert.Contains(t, body2, "event:tool_end")
 	// result 是字符串字段,内层 JSON 被转义
-	assert.Contains(t, body2, "同步已执行完成")
+	assert.Contains(t, body2, "同步已受理")
 	assert.Equal(t, "t1", mock.RunTaskKey(), "确认后应真实执行")
 }
 

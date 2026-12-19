@@ -26,12 +26,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/oekit/concurrency/async"
+	"github.com/oekit/concurrency/syncx"
 	"github.com/oekit/pkg/convert"
 	"github.com/oekit/pkg/ctxscope"
 	"github.com/oekit/pkg/errors"
@@ -88,8 +88,10 @@ type clusterEngine struct {
 	// SetMemory 热更新对 worker 不生效(重启生效),见 SetMemory 注释。
 	memManifest string
 	modelName   string
-	locks       map[string]chan struct{}
-	mu          sync.Mutex
+	// locks 每会话串行闸(KeyedGate,容量 1):同会话并发在本副本内排队
+	// (跨副本由任务板+序号闸裁决)。档位随会话回收经 ResetTrace → Delete
+	// 释放(旧手写 map 只增不减,长驻进程慢性泄漏)。
+	locks       *syncx.KeyedGate
 	tr          *trace.Collector
 	// stop cluster worker 生命周期(随 Close 取消)。
 	stop context.CancelFunc
@@ -166,7 +168,7 @@ func NewGoagentClusterEngineWithModel(cfg *Config, cm model.BaseModel[*schema.Me
 		budget:      roundguard.Budget{MaxRounds: defaultMaxRounds},
 		memManifest: cfg.MemoryManifest,
 		modelName:   cfg.Model,
-		locks:       map[string]chan struct{}{},
+		locks:       syncx.NewKeyedGate(1),
 		tr:          trace.NewCollector(),
 		stop:        stop,
 	}
@@ -249,7 +251,14 @@ func ensureClusterTables(ctx context.Context, pool *pgxpool.Pool) error {
 func (e *clusterEngine) ID() string { return "internal" }
 
 // ResetTrace 会话被回收时丢弃轨迹投影(runtime trace.Collector.Reset)。
-func (e *clusterEngine) ResetTrace(sessionID string) { e.tr.Reset(sessionID) }
+func (e *clusterEngine) ResetTrace(sessionID string) {
+	e.tr.Reset(sessionID)
+	// 顺带回收会话串行闸档位(空闲才删;同会话再次 Run 按首次使用重建)。
+	_ = e.locks.Delete(sessionID)
+}
+
+// ToolsRegistry 与对话同一份工具注册表(MCP 端点共享,策略/委派任务板单源)。
+func (e *clusterEngine) ToolsRegistry() *tools.Registry { return e.reg }
 
 // Label 展示名(界面要能看出跑在集群上)。
 func (e *clusterEngine) Label() string { return "内置助手 (cluster)" }
@@ -317,18 +326,6 @@ func (e *clusterEngine) Close() error {
 		e.pool.Close()
 	}
 	return nil
-}
-
-// lockFor 取(或建)会话串行闸(与单机同口径:同会话并发排队)。
-func (e *clusterEngine) lockFor(id string) chan struct{} {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	lk, ok := e.locks[id]
-	if !ok {
-		lk = make(chan struct{}, 1)
-		e.locks[id] = lk
-	}
-	return lk
 }
 
 // ---- 挂起期消息暂存(PG,跨副本可见;语义与 agentstore.ParkedStore 同源) ----
@@ -715,14 +712,13 @@ func (e *clusterEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 				logger.Error("cluster approve panic", "panic", rec, "session", sessionID)
 			}
 		}()
-		// 每会话串行:与本副本的 Run 排队(跨副本由任务板+序号闸裁决)。
-		lk := e.lockFor(sessionID)
-		select {
-		case lk <- struct{}{}:
-		case <-ctx.Done():
+		// 每会话串行:与本副本的 Run 排队(跨副本由任务板+序号闸裁决;
+		// KeyedGate 档位随会话回收经 ResetTrace → Delete 释放)。
+		release, aerr := e.locks.Acquire(ctx, sessionID)
+		if aerr != nil {
 			return
 		}
-		defer func() { <-lk }()
+		defer release()
 
 		// 预审批注入:闸时刻已判角色/策略,用户已确认 ⇒ dangerGuard 放行
 		// (防续跑对同一调用二次确认死循环)。

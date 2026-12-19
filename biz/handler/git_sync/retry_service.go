@@ -136,29 +136,16 @@ func collectRecentFailedRuns(ctx context.Context, svc *corebridge.Service, taskK
 	}
 
 	var out []failedRun
-	const pageSize = 50
-	offset := 0
-	for page := 0; page < 10 && len(out) < limit; page++ {
-		tasks, total, err := svc.ListTasks(ctx, "", offset, pageSize)
-		if err != nil {
-			return out, err
-		}
-		for _, t := range tasks {
-			runs, _, err := svc.ListHistory(ctx, t.Key, 0, 10)
-			if err != nil {
-				logger.Warn("collect failed runs: list history failed", "task", t.Key, "error", err)
-				continue
-			}
-			out = appendFailedRuns(out, t.Key, runs, limit)
-			if len(out) >= limit {
-				return out, nil
-			}
-		}
-		offset += len(tasks)
-		if len(tasks) == 0 || int64(offset) >= total {
-			break
-		}
+	// 跨任务一次取最近已终态 run(core ListRecentRuns,轻量列),Go 侧滤失败
+	// —— 旧实现「全部任务分页 × 每任务 ListHistory」是 N+1:健康部署不提前
+	// 退出,每次概览刷新 ≈ 500 次查询。语义差异:窗口从「每任务最近 10 条」
+	// 变为「全局最近 limit 条已终态」—— 对重试巡检这个用途,时间维度的
+	// 全局新近度更贴合(旧的按任务窗口会把老任务的陈年失败也捞进来)。
+	runs, err := svc.ListRecentRuns(ctx, limit)
+	if err != nil {
+		return out, err
 	}
+	out = appendFailedRuns(out, "", runs, limit)
 	return out, nil
 }
 
@@ -170,12 +157,17 @@ func appendFailedRuns(out []failedRun, taskKey string, runs []*corebridge.SyncRu
 		if r.Status != "failed" {
 			continue
 		}
+		// 跨任务批量口(run 自带 TaskKey)优先;按任务查询的调用方仍传显式 key。
+		key := taskKey
+		if key == "" {
+			key = r.TaskKey
+		}
 		end := time.Now()
 		if r.EndTime != nil {
 			end = *r.EndTime
 		}
 		out = append(out, failedRun{
-			RunID: r.ID, TaskKey: taskKey,
+			RunID: r.ID, TaskKey: key,
 			ErrorMsg: r.ErrorMessage, ErrType: r.ErrorType, EndAt: end,
 		})
 	}

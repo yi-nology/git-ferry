@@ -147,7 +147,7 @@ func TestRunner_ToolLoop_WithConfirm(t *testing.T) {
 	cancel2()
 	var executed bool
 	for _, ev := range approveEvents {
-		if ev.Type == "tool_end" && ev.Tool == "run_task" && strings.Contains(ev.Result, `"status":"ok"`) {
+		if ev.Type == "tool_end" && ev.Tool == "run_task" && strings.Contains(ev.Result, `"status":"accepted"`) {
 			executed = true
 		}
 		if ev.Type == "error" {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/oekit/concurrency/async"
+	"github.com/oekit/concurrency/syncx"
 	"github.com/oekit/logx"
 
 	"github.com/yi-nology/git-ferry/internal/agent/engine"
@@ -41,6 +42,10 @@ type AcpxEngine struct {
 	audit AuditFunc
 
 	mu sync.Mutex
+	// turnGates 同会话回合串行闸(KeyedGate,容量 1):并发 prompt 会起两个
+	// acpx 进程并发读写同一磁盘会话记录,ensureSession 还有 check-then-act
+	// 双建窗口 —— 原生 ACP 引擎有 turnMu 同款约束,这里补齐。
+	turnGates *syncx.KeyedGate
 	// created 记录本进程内已建过 acpx 会话的 git-ferry 会话。
 	// acpx 的会话存在磁盘上(~/.acpx/sessions),git-ferry 重启后仍在,
 	// 所以「建过」只是省一次调用,不是正确性依赖 —— 失败时会自愈。
@@ -60,8 +65,9 @@ func NewAcpxEngine(cfg *Config) (*AcpxEngine, error) {
 	}
 	e := &AcpxEngine{
 		cfg:     *cfg,
-		created: make(map[string]bool),
-		usedAt:  make(map[string]time.Time),
+		turnGates: syncx.NewKeyedGate(1),
+		created:   make(map[string]bool),
+		usedAt:    make(map[string]time.Time),
 		stop:    make(chan struct{}),
 	}
 	e.startJanitor()
@@ -244,6 +250,14 @@ func (e *AcpxEngine) Run(ctx context.Context, sess engine.Session, in engine.Inp
 
 // runTurn 跑一轮:起 acpx → 读流 → 收尾。
 func (e *AcpxEngine) runTurn(ctx context.Context, sessionName, prompt string, emit func(engine.Event)) (string, error) {
+	// 同会话回合串行:并发 prompt 两个 acpx 进程会互相覆盖磁盘会话记录
+	// (原生 ACP 引擎的 turnMu 同款约束;ctx 取消即弃权)。
+	release, aerr := e.turnGates.Acquire(ctx, sessionName)
+	if aerr != nil {
+		return "", aerr
+	}
+	defer release()
+
 	// 第一次用这个会话时先建 acpx 会话(agent 侧才有真正的多轮记忆)。
 	if !e.hasSession(sessionName) {
 		if err := e.ensureSession(ctx, sessionName); err != nil {
@@ -281,6 +295,10 @@ func (e *AcpxEngine) forgetSession(name string) {
 
 // ensureSession 建 acpx 会话。
 func (e *AcpxEngine) ensureSession(ctx context.Context, name string) error {
+	// 对齐 closeSession 的 20s 口径:acpx 挂起时(外层 Run ctx 无 deadline)
+	// 不能让回合永久卡住、串行闸名额不还。
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
 	// MCP 挂载也要在建会话时给:acpx 从配置里读 mcpServers,
 	// 会话记录里若没有它,后续 prompt 时那条链就接不上。
 	mcpArgs, cleanup, err := e.mcpArgs()

@@ -171,11 +171,13 @@ func (r *Registry) retrySyncRun(ctx context.Context, in retryRunInput) (string, 
 		if err := json.Unmarshal([]byte(args), &in); err != nil {
 			return marshalJSON(map[string]any{"status": "failed", "error": "参数解析失败: " + err.Error()}), nil
 		}
-		if err := r.svc.RunTaskWithTrigger(ctx, in.TaskKey, "ai_retry", nil); err != nil {
-			return marshalJSON(map[string]any{"status": "failed", "error": "重试失败: " + err.Error()}), nil
+		// 异步受理:理由同 run_task —— 同步执行分钟级,SSE 代理 60s 一掐
+		// 会把执行连同 SSE 一起拦腰打断。
+		if err := r.svc.RunTaskAsync(in.TaskKey, "ai_retry", nil); err != nil {
+			return marshalJSON(map[string]any{"status": "failed", "error": "重试受理失败: " + err.Error()}), nil
 		}
 		return marshalJSON(map[string]any{
-			"status": "ok", "message": "已重新触发同步,详情见任务历史",
+			"status": "accepted", "message": "重试已受理(异步执行),用 list_sync_history 查询结果",
 			"task_key": in.TaskKey, "at": time.Now().Format(time.RFC3339),
 		}), nil
 	})

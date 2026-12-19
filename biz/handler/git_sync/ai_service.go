@@ -17,6 +17,7 @@ import (
 
 	"github.com/yi-nology/git-ferry/internal/agent"
 	"github.com/yi-nology/git-ferry/internal/agent/engine"
+	"github.com/yi-nology/git-ferry/internal/agent/tools"
 	"github.com/yi-nology/git-ferry/internal/pkg/response"
 
 	"github.com/yi-nology/git-ferry/internal/pkg/authz"
@@ -42,6 +43,33 @@ func getAgentRunner() *agent.Runner {
 		return nil
 	}
 	return fn()
+}
+
+var (
+	mcpSharedMu  sync.Mutex
+	mcpSharedReg *tools.Registry
+)
+
+// MCPToolsRegistry 返回 MCP 端点的工具注册表解析器:与对话引擎共用
+// **同一个** tools.Registry —— 权限策略(SetPolicy)与 ai_code_delegate
+// 的委派任务板都要单源。旧实现 MCP 自建第二份注册表:进程级策略只对
+// 引擎侧生效、MCP 派发的委派任务落在另一张任务板,HTTP 轮询端点查不到。
+// 惰性解析:AI 热重建(设置页换后端)后拿到的是新引擎的注册表;
+// AI 未启用时退回进程级共享实例(MCP 直连独立于 AI 是否启用,照常可用)。
+func MCPToolsRegistry() func() *tools.Registry {
+	return func() *tools.Registry {
+		if r := getAgentRunner(); r != nil {
+			if reg := r.ToolsRegistry(); reg != nil {
+				return reg
+			}
+		}
+		mcpSharedMu.Lock()
+		defer mcpSharedMu.Unlock()
+		if mcpSharedReg == nil {
+			mcpSharedReg = tools.NewRegistry(GetSyncService())
+		}
+		return mcpSharedReg
+	}
 }
 
 // AIStatus GET /api/v1/ai/status —— 前端探测 AI 是否可用。

@@ -147,10 +147,13 @@ func (e *Engine) Run(ctx context.Context, sess engine.Session, in engine.Input) 
 		cancel()
 		return nil, nil, err
 	}
+	// beginTurn/endTurn 必须包住 **goroutine 里**的真实回合:放在 Run 栈帧上
+	// 的 defer 在 Run 同步返回(立即)时就执行,inFlight 整个回合期间恒为 0 ——
+	// evictOldest 的"跳过忙进程"保护失效,MaxProcs 打满时会逐出正在跑回合的
+	// 进程;reapIdle 也可能在回合中途杀掉进程(工具调用到一半断掉)。
 	proc.beginTurn()
-	defer proc.endTurn()
-
 	async.GoSafe(func() {
+		defer proc.endTurn()
 		defer close(out)
 		defer cancel()
 		text, err := e.prompt(ctx, proc, in.Message, emit)

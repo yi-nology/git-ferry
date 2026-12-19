@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"io"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/oekit/concurrency/async"
+	"github.com/oekit/concurrency/syncx"
 	"github.com/oekit/logx"
 	"github.com/oekit/pkg/ctxscope"
 	"github.com/oekit/pkg/errors"
@@ -82,11 +82,12 @@ type goagentEngine struct {
 	// memManifest 记忆摘要(SetMemory 热更新;影响新会话的系统提示)。
 	memManifest string
 	modelName   string
-	// locks 每会话串行闸(chan 信号量):同会话并发 Run 排队,跨会话并行。
-	// loop 的序号游标是进程内单调的,同一 Loop 不可并发 Run(loop 契约),
-	// 故每 Run 新建 Loop 实例(共享 Store)+ 会话级排队,双保险。
-	locks map[string]chan struct{}
-	mu    sync.Mutex
+	// locks 每会话串行闸(syncx.KeyedGate,容量 1):同会话并发 Run 排队,
+	// 跨会话并行。loop 的序号游标是进程内单调的,同一 Loop 不可并发 Run
+	// (loop 契约),故每 Run 新建 Loop 实例(共享 Store)+ 会话级排队,双保险。
+	// 会话被 janitor 回收时经 ResetTrace → Delete 回收档位
+	// (旧手写 map 只增不减,长驻进程随历史会话数慢性泄漏)。
+	locks *syncx.KeyedGate
 	// tr 执行轨迹投影(trace 八问,进程内存态):per-Run bus 的事件在
 	// buildLoop 的 observe sink 里同步喂给它,重启即清。
 	tr *trace.Collector
@@ -159,7 +160,7 @@ func newGoagentEngine(cfg *Config, cm model.BaseModel[*schema.Message], reg *too
 		budget:      roundguard.Budget{MaxRounds: defaultMaxRounds},
 		memManifest: cfg.MemoryManifest,
 		modelName:   cfg.Model,
-		locks:       map[string]chan struct{}{},
+		locks:       syncx.NewKeyedGate(1),
 		tr:          trace.NewCollector(),
 	}, nil
 }
@@ -381,7 +382,15 @@ func einoToolInfos(specs []chat.ToolSpec, infos map[string]*schema.ToolInfo) []*
 func (e *goagentEngine) ID() string { return "internal" }
 
 // ResetTrace 会话被回收时丢弃轨迹投影(runtime trace.Collector.Reset)。
-func (e *goagentEngine) ResetTrace(sessionID string) { e.tr.Reset(sessionID) }
+func (e *goagentEngine) ResetTrace(sessionID string) {
+	e.tr.Reset(sessionID)
+	// 顺带回收会话串行闸档位:档位空闲才删(上游 #471 回收口),
+	// 在飞持有者不受影响;同会话再次 Run 会按首次使用重建档位。
+	_ = e.locks.Delete(sessionID)
+}
+
+// ToolsRegistry 与对话同一份工具注册表(MCP 端点共享,策略/委派任务板单源)。
+func (e *goagentEngine) ToolsRegistry() *tools.Registry { return e.reg }
 
 // Label 展示名。
 func (e *goagentEngine) Label() string { return "内置助手 (goagent-runtime)" }
@@ -685,7 +694,6 @@ func (e *goagentEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 	ctx = ctxscope.With(ctx, usageKey, &engine.Usage{})
 	ctx = tools.WithScope(ctx, sess)
 
-	lock := e.lockFor(sess.SessionID())
 	async.GoSafe(func() {
 		defer close(out)
 		defer cancel()
@@ -695,12 +703,13 @@ func (e *goagentEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 				logger.Error("ai approve panic", "panic", rec, "session", sess.SessionID())
 			}
 		}()
-		select {
-		case lock <- struct{}{}:
-		case <-ctx.Done():
+
+		// 每会话串行:同会话并发排队(ctx 取消即弃权,不占位)。
+		release, err := e.locks.Acquire(ctx, sess.SessionID())
+		if err != nil {
 			return
 		}
-		defer func() { <-lock }()
+		defer release()
 
 		// 预审批注入:从快照取挂起调用的参数,注入 ctx 让 dangerGuard 放行
 		// (闸时刻已判角色/策略;用户已确认)。
@@ -770,18 +779,6 @@ func (e *goagentEngine) ApproveCall(ctx context.Context, sess engine.Session, ca
 	return out, cancel, nil
 }
 
-// lockFor 取(或建)会话串行闸。
-func (e *goagentEngine) lockFor(id string) chan struct{} {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	lk, ok := e.locks[id]
-	if !ok {
-		lk = make(chan struct{}, 1)
-		e.locks[id] = lk
-	}
-	return lk
-}
-
 // Run 执行一轮对话:goagent loop 续跑会话 → 事件推入返回的 chan。
 //
 // 与 eino 版同构的编排:ctx 取消即断流;事件经 ctx sink 分发(工具桥与
@@ -809,8 +806,6 @@ func (e *goagentEngine) Run(ctx context.Context, sess engine.Session, in engine.
 	ctx = ctxscope.With(ctx, usageKey, &engine.Usage{})
 	// 工具层要拿到会话能力(危险工具确认、权限档)。
 	ctx = tools.WithScope(ctx, sess)
-	lock := e.lockFor(sess.SessionID())
-
 	async.GoSafe(func() {
 		defer close(out)
 		defer cancel()
@@ -822,13 +817,13 @@ func (e *goagentEngine) Run(ctx context.Context, sess engine.Session, in engine.
 			}
 		}()
 
-		// 每会话串行:同会话并发 Run 排队(ctx 取消即弃权,不占位)。
-		select {
-		case lock <- struct{}{}:
-		case <-ctx.Done():
+		// 每会话串行:同会话并发 Run 排队(ctx 取消即弃权,不占位;
+		// KeyedGate 档位随会话回收经 ResetTrace → Delete 释放)。
+		release, err := e.locks.Acquire(ctx, sess.SessionID())
+		if err != nil {
 			return
 		}
-		defer func() { <-lock }()
+		defer release()
 
 		loop, detachTrace, err := e.buildLoop()
 		if err != nil {

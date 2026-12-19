@@ -224,3 +224,48 @@ func (s *appendingScope) messages() []string {
 	copy(out, s.appended)
 	return out
 }
+
+// TestDelegateTasks_PruneSkipsRunning prune 只删已终态条目,running 永不回收。
+//
+// 回归背景(P2):旧实现按 id 排序删最旧的 max 条之外的全部,不管状态 ——
+// 委派任务可能跑几分钟,删了正在跑的,用户轮询 ai_delegate_result 得到
+// "任务不存在或已过期",而它其实还在跑(结果静默丢失)。
+func TestDelegateTasks_PruneSkipsRunning(t *testing.T) {
+	dt := newDelegateTasks()
+	// 3 条已终态 + 1 条 running(最旧)
+	old := dt.newTask()
+	old.status = delegateDone
+	mid := dt.newTask()
+	mid.status = delegateFailed
+	newer := dt.newTask()
+	newer.status = delegateDone
+	live := dt.newTask() // running,保持
+	_ = newer
+
+	dt.prune(2)
+
+	dt.mu.Lock()
+	defer dt.mu.Unlock()
+	// 需删 2 条(4-2),终态候选够(old/mid/newer)⇒ 删最旧的两条终态,
+	// running(live)即使最旧也绝不删。
+	require.Len(t, dt.tasks, 2)
+	_, ok := dt.tasks[mid.id]
+	require.False(t, ok, "最旧的终态条目按序删除")
+	_, ok = dt.tasks[newer.id]
+	require.True(t, ok, "较新的终态条目保留")
+	_, ok = dt.tasks[live.id]
+	require.True(t, ok, "running 条目即使最旧也绝不能被删")
+
+	// 候选不足的极端:全部 running ⇒ 宁可超限也不误删。
+	dt2 := newDelegateTasks()
+	liveA := dt2.newTask()
+	_ = liveA
+	liveB := dt2.newTask()
+	_ = liveB
+	liveC := dt2.newTask()
+	_ = liveC
+	dt2.prune(1)
+	dt2.mu.Lock()
+	defer dt2.mu.Unlock()
+	require.Len(t, dt2.tasks, 3, "全部 running 时宁可超限,一条不删")
+}

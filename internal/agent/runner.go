@@ -142,6 +142,15 @@ func (r *Runner) SetPolicy(p *tools.Policy) {
 	}
 }
 
+// ToolsRegistry 返回后端与对话**同一份**工具注册表(MCP 端点共享它,
+// 权限策略/委派任务板单源);后端没有本地工具表时返回 nil。
+func (r *Runner) ToolsRegistry() *tools.Registry {
+	if h, ok := r.eng.(engine.ToolsRegistryHolder); ok {
+		return h.ToolsRegistry()
+	}
+	return nil
+}
+
 // SetDelegator 注入外部 coding agent 委派执行器(可选)。
 //
 // 只有内置后端用得上(委派是内置助手的工具能力)。
