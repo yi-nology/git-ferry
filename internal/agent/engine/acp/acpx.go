@@ -64,11 +64,11 @@ func NewAcpxEngine(cfg *Config) (*AcpxEngine, error) {
 		return nil, err
 	}
 	e := &AcpxEngine{
-		cfg:     *cfg,
+		cfg:       *cfg,
 		turnGates: syncx.NewKeyedGate(1),
 		created:   make(map[string]bool),
 		usedAt:    make(map[string]time.Time),
-		stop:    make(chan struct{}),
+		stop:      make(chan struct{}),
 	}
 	e.startJanitor()
 	return e, nil

@@ -91,8 +91,8 @@ type clusterEngine struct {
 	// locks 每会话串行闸(KeyedGate,容量 1):同会话并发在本副本内排队
 	// (跨副本由任务板+序号闸裁决)。档位随会话回收经 ResetTrace → Delete
 	// 释放(旧手写 map 只增不减,长驻进程慢性泄漏)。
-	locks       *syncx.KeyedGate
-	tr          *trace.Collector
+	locks *syncx.KeyedGate
+	tr    *trace.Collector
 	// stop cluster worker 生命周期(随 Close 取消)。
 	stop context.CancelFunc
 }
