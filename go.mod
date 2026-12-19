@@ -15,7 +15,7 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oagentkit/agent v0.18.3
 	github.com/oagentkit/guardx v0.34.0
-	github.com/oekit/authx v0.19.1
+	github.com/oekit/authx v0.20.0
 	github.com/oekit/bootstrap v0.9.2
 	github.com/oekit/concurrency v0.51.0
 	github.com/oekit/core v0.23.1
@@ -24,7 +24,7 @@ require (
 	github.com/oekit/logx v0.15.1
 	github.com/oekit/metrics v0.4.4
 	github.com/oekit/middleware v0.31.0
-	github.com/oekit/pkg v0.83.0
+	github.com/oekit/pkg v0.84.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
@@ -124,7 +124,7 @@ require (
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/core/transport/hertzbridge v0.1.2 // indirect
 	github.com/oekit/gormx v0.17.1 // indirect
-	github.com/oekit/redisx v0.20.2 // indirect
+	github.com/oekit/redisx v0.21.0 // indirect
 	github.com/oekit/registry v0.11.5 // indirect
 	github.com/oekit/tracing v0.7.0 // indirect
 	github.com/oekit/tracing/gormotel v0.1.1 // indirect
