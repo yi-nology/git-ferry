@@ -11,6 +11,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/oekit/pkg/slicex"
 	"strings"
 	"sync"
 	"time"
@@ -94,10 +96,11 @@ func (s *Store) Remember(kind Kind, content string, tags []string) (*Entry, erro
 		UseCount:  1,
 	}
 	s.entries = append(s.entries, e)
-	// 上限 500 条,按更新时间淘汰最旧
+	// 上限 500 条,按更新时间淘汰最旧(TopK 单源,免全排)
 	if len(s.entries) > 500 {
-		sort.Slice(s.entries, func(i, j int) bool { return s.entries[i].UpdatedAt.After(s.entries[j].UpdatedAt) })
-		s.entries = s.entries[:500]
+		s.entries = slicex.TopKBy(s.entries, func(a, b Entry) int {
+			return b.UpdatedAt.Compare(a.UpdatedAt)
+		}, 500)
 	}
 	if err := s.persistLocked(); err != nil {
 		return nil, err
@@ -141,15 +144,13 @@ func (s *Store) Recall(query string, limit int) []Entry {
 			hits = append(hits, scored{*e, n})
 		}
 	}
-	sort.Slice(hits, func(i, j int) bool {
-		if hits[i].n != hits[j].n {
-			return hits[i].n > hits[j].n
+	// TopK 单源(slicex.TopKBy):相关数降序 + UpdatedAt 降序平局,取前 limit。
+	hits = slicex.TopKBy(hits, func(a, b scored) int {
+		if a.n != b.n {
+			return b.n - a.n
 		}
-		return hits[i].e.UpdatedAt.After(hits[j].e.UpdatedAt)
-	})
-	if len(hits) > limit {
-		hits = hits[:limit]
-	}
+		return b.e.UpdatedAt.Compare(a.e.UpdatedAt)
+	}, limit)
 	out := make([]Entry, 0, len(hits))
 	for i := range hits {
 		out = append(out, hits[i].e)

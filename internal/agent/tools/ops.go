@@ -3,7 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
-	"sort"
+	"github.com/oekit/pkg/slicex"
 	"time"
 
 	"github.com/yi-nology/git-ferry-core/health"
@@ -313,12 +313,17 @@ func (r *Registry) getOpsTodo(ctx context.Context, in todoInput) (string, error)
 		}
 	}
 
-	// 排序 priority asc
-	sort.SliceStable(todo, func(i, j int) bool {
-		pi, _ := todo[i]["priority"].(int)
-		pj, _ := todo[j]["priority"].(int)
-		return pi < pj
-	})
+	// 排序收敛 slicex.Order(优先级升序=取负;id 作平局裁决——旧实现同优先级
+	// 次序随输入排列漂移,输入重排不影响结果才是判据)。
+	todo = slicex.Order(todo,
+		func(m map[string]any) string {
+			id, _ := m["id"].(string)
+			return id
+		},
+		func(m map[string]any) int {
+			p, _ := m["priority"].(int)
+			return -p
+		})
 	// **截断要说出来**:total 是**截断前**的真实条数,returned 是实际返回条数。
 	// 以前 total 报的是截断后的长度 ⇒ 模型看到"一共 20 条"却不知道还有更多。
 	total := len(todo)
