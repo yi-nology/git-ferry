@@ -123,7 +123,7 @@ require (
 	github.com/oagentkit/promptx v0.12.1 // indirect
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/core/transport/hertzbridge v0.1.2 // indirect
-	github.com/oekit/gormx v0.18.0 // indirect
+	github.com/oekit/gormx v0.19.0 // indirect
 	github.com/oekit/redisx v0.24.0 // indirect
 	github.com/oekit/registry v0.11.5 // indirect
 	github.com/oekit/tracing v0.8.0 // indirect
@@ -178,6 +178,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gorm.io/driver/mysql v1.6.0 // indirect
+	gorm.io/plugin/dbresolver v1.6.2 // indirect
 	modernc.org/libc v1.83.3 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.2 // indirect
