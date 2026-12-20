@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -573,4 +574,23 @@ func TestPushBackup_DryRun(t *testing.T) {
 	// 无 workdir 或 task 不存在时 400/404；存在则 200 dry_run
 	assert.True(t, w.Code == http.StatusOK || w.Code == http.StatusBadRequest || w.Code == http.StatusNotFound,
 		"code=%d body=%s", w.Code, w.Body.String())
+}
+
+// TestRepoFiles_TaskKeyPathTraversal P1 回归(2026-12-20 安全深扫):task_key
+// 未校验即拼进 workdir 根路径——`..%2F..` 可把 root 带出 TempDir,后续对
+// path 参数的清洗只约束 rel,约束对象错误 ⇒ 一次 GET 即可读服务器任意文件。
+// task_key 是扁平 token(单层目录名),含路径分隔符/`..`/绝对路径一律拒绝。
+func TestRepoFiles_TaskKeyPathTraversal(t *testing.T) {
+	setupOpsHTTP(t)
+	h := opsEngine()
+	h.GET("/api/v1/ops/repo-files", RepoFiles)
+	for _, tk := range []string{"../..", "..", "a/../..", "x/../../etc", "/etc", "a/b", ".", "..%2F"} {
+		w := ut.PerformRequest(h.Engine, http.MethodGet,
+			"/api/v1/ops/repo-files?task_key="+url.QueryEscape(tk)+"&path=.", nil)
+		assert.NotEqual(t, http.StatusOK, w.Code, "task_key=%q 必须拒绝(目录遍历/分隔符)", tk)
+	}
+	// 正常 token 放行(工作目录不存在时 404,而不是 400 参数错)
+	w := ut.PerformRequest(h.Engine, http.MethodGet,
+		"/api/v1/ops/repo-files?task_key=task-ok-1&path=.", nil)
+	assert.NotEqual(t, http.StatusBadRequest, w.Code, "合法 token 不得被参数校验拦截")
 }

@@ -2,11 +2,14 @@ package main
 
 import (
 	"context"
+	"net"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/oekit/logx"
+	"github.com/oekit/pkg/errors"
 	"github.com/yi-nology/git-ferry/biz/handler/git_sync"
 	"github.com/yi-nology/git-ferry/biz/serve"
 	"github.com/yi-nology/git-ferry/internal/agent"
@@ -279,11 +282,34 @@ func main() {
 	if serverBody < 10<<20 {
 		serverBody = 10 << 20
 	}
-	h := serve.New(serve.Config{
+	// ClientIP 信任边界(P2b):解析可信代理网段(非法 CIDR fail-fast 拒启)。
+	// 空 = 不信任任何代理头;反代/Ingress 部署必须配 server.trusted_proxies。
+	serveCfg := serve.Config{
 		Host:        shellCfg.Server.Host,
 		Port:        shellCfg.Server.Port,
 		MaxBodySize: serverBody,
-	}, git_sync.MetricsMiddleware())
+	}
+	var proxyCIDRs []*net.IPNet
+	for _, raw := range shellCfg.Server.TrustedProxies {
+		s := strings.TrimSpace(raw)
+		if _, _, err := net.ParseCIDR(s); err != nil {
+			if ip := net.ParseIP(s); ip != nil {
+				s = ip.String() + "/32"
+				if ip.To4() == nil {
+					s = ip.String() + "/128"
+				}
+			} else {
+				serve.ExitOnFail("server.trusted_proxies 含非法 CIDR: "+raw, errors.New("invalid trusted proxy"))
+			}
+		}
+		_, cidr, err := net.ParseCIDR(s)
+		if err != nil {
+			serve.ExitOnFail("server.trusted_proxies 解析失败", err)
+		}
+		proxyCIDRs = append(proxyCIDRs, cidr)
+	}
+	serveCfg.SetTrustedProxies(proxyCIDRs, []string{"X-Forwarded-For", "X-Real-IP"})
+	h := serve.New(serveCfg, git_sync.MetricsMiddleware())
 
 	cleanup := func() {
 		watchCancel()

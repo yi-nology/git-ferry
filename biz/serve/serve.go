@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"time"
 
@@ -38,6 +39,17 @@ type Config struct {
 	Host        string
 	Port        int
 	MaxBodySize int
+	// trustedCIDRs/remoteIPHeaders 由 main 解析后注入(未导出;解析含
+	// fail-fast,不能在引擎构造里吞错)。零值 = 不信任任何代理头。
+	trustedCIDRs    []*net.IPNet
+	remoteIPHeaders []string
+}
+
+// SetTrustedProxies 注入可信代理网段与代理头;空网段 = 不信任任何代理
+// (ClientIP 恒取直连对端)。CIDR 解析失败由调用方 fail-fast。
+func (c *Config) SetTrustedProxies(cidrs []*net.IPNet, headers []string) {
+	c.trustedCIDRs = cidrs
+	c.remoteIPHeaders = headers
 }
 
 // Recovery 返回 JSON 格式的 panic 恢复中间件，
@@ -103,6 +115,13 @@ func New(cfg Config, extra ...app.HandlerFunc) *server.Hertz {
 		// (oekit bootstrap 文档明确要求显式设置且小于预算)。
 		server.WithExitWaitTime(9*time.Second),
 	)
+	// ClientIP 信任边界(P2b):TrustedProxies 已由调用方解析(fail-fast 在
+	// main);空 = 不信任任何代理头,ClientIP 恒取直连对端(安全默认,
+	// 不再沿用 hertz 的 trust-all:XFF 可被任意伪造)。
+	h.SetClientIPFunc(app.ClientIPWithOption(app.ClientIPOptions{
+		TrustedCIDRs:    cfg.trustedCIDRs,
+		RemoteIPHeaders: cfg.remoteIPHeaders,
+	}))
 	h.Use(Recovery())
 	// gzip 排除 AI SSE 路径:压缩层缓冲与流式 flush 语义相性差,
 	// EventSource/流式 fetch 需要事件即时可见

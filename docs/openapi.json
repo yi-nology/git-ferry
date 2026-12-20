@@ -10553,6 +10553,37 @@
           "Health"
         ]
       }
+    },
+    "/api/v1/ai/session/cancel": {
+      "post": {
+        "summary": "取消 AI 会话(跨副本)",
+        "description": "cluster 形态:取消信号落 PG,worker(可能在另一副本)在安全点收场;单机形态返回 501 cancel_unsupported。需写权限。",
+        "parameters": [
+          {
+            "description": "会话 ID",
+            "in": "query",
+            "name": "session_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "已受理(session_id/cancelled)"
+          },
+          "403": {
+            "description": "无写权限"
+          },
+          "501": {
+            "description": "ai_disabled 或 cancel_unsupported(单机形态)"
+          }
+        },
+        "tags": [
+          "ai"
+        ]
+      }
     }
   },
   "security": [

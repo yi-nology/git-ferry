@@ -4,6 +4,10 @@ server:
   mode: debug
   api_key: "change-me-to-a-strong-random-key"
   api_key_role: admin        # admin | operator | readonly
+  # 可信代理网段(CIDR):配置了才解析 X-Forwarded-For/X-Real-IP;
+  # 空 = 只信直连对端(安全默认)。反代/Ingress 部署必须配置,
+  # 否则登录限流与审计看到的 IP 全是代理地址。
+  # trusted_proxies: ["10.44.0.0/16"]
 
 database:
   driver: sqlite

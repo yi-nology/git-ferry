@@ -21,8 +21,8 @@ require (
 	github.com/oekit/core v0.23.1
 	github.com/oekit/hertz v0.19.3
 	github.com/oekit/hertz/render v0.1.3
-	github.com/oekit/logx v0.15.1
-	github.com/oekit/metrics v0.4.4
+	github.com/oekit/logx v0.16.0
+	github.com/oekit/metrics v0.5.0
 	github.com/oekit/middleware v0.31.0
 	github.com/oekit/pkg v0.85.0
 	github.com/prometheus/client_golang v1.25.0
@@ -30,7 +30,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yi-nology/git-ferry-core v0.82.1
+	github.com/yi-nology/git-ferry-core v0.83.0
 	github.com/yi-nology/go-git-platform v1.15.2
 	github.com/yi-nology/goagent-kernel v0.101.0
 	github.com/yi-nology/goagent-runtime v0.21.2
