@@ -24,7 +24,7 @@ require (
 	github.com/oekit/logx v0.15.1
 	github.com/oekit/metrics v0.4.4
 	github.com/oekit/middleware v0.31.0
-	github.com/oekit/pkg v0.84.0
+	github.com/oekit/pkg v0.85.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
@@ -124,7 +124,7 @@ require (
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/core/transport/hertzbridge v0.1.2 // indirect
 	github.com/oekit/gormx v0.18.0 // indirect
-	github.com/oekit/redisx v0.21.0 // indirect
+	github.com/oekit/redisx v0.23.0 // indirect
 	github.com/oekit/registry v0.11.5 // indirect
 	github.com/oekit/tracing v0.7.0 // indirect
 	github.com/oekit/tracing/gormotel v0.1.1 // indirect
