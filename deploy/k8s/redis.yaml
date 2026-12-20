@@ -39,6 +39,10 @@ spec:
           volumeMounts:
             - name: conf
               mountPath: /etc/redis
+      volumes:
+        - name: conf
+          configMap:
+            name: gitferry-redis
 ---
 apiVersion: v1
 kind: Service
