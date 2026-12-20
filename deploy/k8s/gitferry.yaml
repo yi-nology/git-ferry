@@ -1,0 +1,108 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitferry-config
+  namespace: gitferry
+data:
+  config.yaml: |
+    # 多副本演练配置:mode=distributed 硬约束(MySQL+队列+Redis+fail-closed)
+    # 由 core ValidateDeploymentMode 启动期强制,缺一项 fail-fast。
+    mode: distributed
+    server:
+      host: 0.0.0.0
+      port: 8890
+      mode: release
+    database:
+      driver: mysql
+    redis:
+      db: 0
+    git:
+      backend: gogit
+      temp_dir: /tmp/git-sync
+    sync:
+      durable_queue: true
+      mirror_lock_fail_closed: true
+      max_concurrent: 3
+      backup_dir: data/bundles
+    auth:
+      bootstrap:
+        admin_username: admin
+        password_env: GIT_SYNC_BOOTSTRAP_ADMIN_PASSWORD
+    log:
+      level: info
+      format: json
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitferry-secret
+  namespace: gitferry
+type: Opaque
+stringData:
+  # 演练密钥(集群内网);生产换自己的密钥管理。
+  GIT_SYNC_DB_DSN: "gitferry:gitferry-drill-Y2z2@tcp(mysql.gitferry.svc.cluster.local:3306)/gitferry?charset=utf8mb4&parseTime=True&loc=Local"
+  GIT_SYNC_REDIS_ADDR: "redis.gitferry.svc.cluster.local:6379"
+  GIT_SYNC_API_KEY: "drill-api-key-Y7cP9wKm"
+  GIT_SYNC_BOOTSTRAP_ADMIN_PASSWORD: "drill-admin-Xk4vR8tQ"
+  ENCRYPTION_KEY: "drill-enc-key-B3nD6sLq"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitferry
+  namespace: gitferry
+  labels:
+    app: gitferry
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: gitferry
+  template:
+    metadata:
+      labels:
+        app: gitferry
+    spec:
+      containers:
+        - name: gitferry
+          image: ghcr.io/yi-nology/git-ferry:latest
+          imagePullPolicy: IfNotPresent
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "512Mi"
+          envFrom:
+            - secretRef:
+                name: gitferry-secret
+          ports:
+            - containerPort: 8890
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8890
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: conf
+              mountPath: /app/conf
+              readOnly: true
+      volumes:
+        - name: conf
+          configMap:
+            name: gitferry-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gitferry
+  namespace: gitferry
+spec:
+  selector:
+    app: gitferry
+  ports:
+    - port: 8890
+      targetPort: 8890

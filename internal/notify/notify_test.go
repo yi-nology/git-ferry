@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -128,4 +129,70 @@ func TestNotifyDrift_HasNoLifecycleFilter(t *testing.T) {
 	})
 	// 对照:NotifyRun 在 OnlyFail+success 下被过滤(不 panic 即可,行为由
 	// wantEvent 单测覆盖)——此处只钉 NotifyDrift 的 nil/未启用安全。
+}
+
+// ===== 停机排空(生命周期 join) =====
+//
+// 旧实现:NotifyRun/NotifyDrift/NotifyDrillFailure 用 async.GoSafe 发射后
+// 不等,进程退出时在途通知直接被杀 —— durable 路径可补投,但 drift/drill
+// 这类恒发告警的最后一批会静默丢失。修复:所有异步发送进 WaitGroup,
+// Close(ctx) 有界等待在途发送收尾。
+
+// TestNotifyClose_DrainsInFlight Close 必须等在途发送真正送达(到达断言
+// 在 Close 返回前完成)。
+func TestNotifyClose_DrainsInFlight(t *testing.T) {
+	arrived := make(chan struct{}, 1)
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		arrived <- struct{}{}
+		<-release // 模拟慢渠道:已收到请求但还没返回
+		w.WriteHeader(200)
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	n := New(&Config{Webhook: &WebhookConfig{FailURL: srv.URL}})
+	n.NotifyRun(&RunEvent{TaskKey: "t1", Status: "failed", EndAt: time.Now()})
+
+	// Close 返回前请求必须已到达服务端(prove join,不是 fire-and-forget)
+	closeDone := make(chan int, 1)
+	go func() { closeDone <- n.Close(context.Background()) }()
+	select {
+	case <-arrived:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close 期间在途请求未送达")
+	}
+	assert.Equal(t, 0, <-closeDone, "排空完成后 pending 必须为 0")
+}
+
+// TestNotifyClose_TimeoutReportsPending 渠道挂死时 Close 限时返回并
+// 报告未完成数量(供停机日志留痕),绝不无限阻塞退出路径。
+func TestNotifyClose_TimeoutReportsPending(t *testing.T) {
+	// handler 阻在显式 release channel 上(defer LIFO:先 close 再
+	// srv.Close),不依赖「客户端断开 ⇒ 服务端 r.Context() 触发」——
+	// httptest 回环拓扑里该传播不可靠(select{} 挂死曾把进程拖到 600s)。
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-release
+	}))
+	defer srv.Close()    // LIFO 最后执行
+	defer close(release) // LIFO 先执行:放行 handler,Close 不阻塞
+
+	n := New(&Config{Webhook: &WebhookConfig{FailURL: srv.URL}})
+	n.NotifyRun(&RunEvent{TaskKey: "t1", Status: "failed", EndAt: time.Now()})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	pending := n.Close(ctx)
+	assert.Greater(t, pending, 0, "超时后必须报告仍有在途通知")
+}
+
+// TestNotifyClose_IdempotentAndSafe Close 可重复调用;零值/nil 安全。
+func TestNotifyClose_IdempotentAndSafe(t *testing.T) {
+	n := New(nil)
+	assert.Equal(t, 0, n.Close(context.Background()))
+	assert.Equal(t, 0, n.Close(context.Background()))
+	var nilN *Notifier
+	assert.Equal(t, 0, nilN.Close(context.Background()))
 }

@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gitferry-redis
+  namespace: gitferry
+data:
+  # 限流窗/分布式锁都在 redis;重启丢窗可接受(演练),appendonly 关闭省 IO。
+  redis.conf: |
+    save ""
+    appendonly no
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gitferry-redis
+  namespace: gitferry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: gitferry-redis
+  template:
+    metadata:
+      labels:
+        app: gitferry-redis
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["redis-server", "/etc/redis/redis.conf"]
+          resources:
+            requests:
+              memory: "64Mi"
+              cpu: "50m"
+            limits:
+              memory: "128Mi"
+          ports:
+            - containerPort: 6379
+          volumeMounts:
+            - name: conf
+              mountPath: /etc/redis
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+  namespace: gitferry
+spec:
+  selector:
+    app: gitferry-redis
+  ports:
+    - port: 6379
+      targetPort: 6379

@@ -110,6 +110,9 @@ func CustomizedRegister(r *server.Hertz) {
 	ai.POST("/models", git_sync.AdminGuard(), git_sync.AIListModels)
 	// 外部 agent 委派是异步的(确认后立刻返回任务 ID)⇒ 前端轮询取结果
 	ai.GET("/delegate/:task_id", git_sync.AIDelegateStatus)
+	// 会话取消(跨副本):cluster 形态信号落 PG,worker 安全点收场;
+	// 写权限(取消=终止执行=动共享资源),单机形态 handler 返 501。
+	ai.POST("/session/cancel", git_sync.WriteGuard(), git_sync.AICancelSession)
 
 	// MCP Streamable HTTP：与 eino 工具**同表**(经 git_sync.MCPToolsRegistry
 	// 惰性解析,与对话引擎同一份 tools.Registry —— 策略/委派任务板单源),

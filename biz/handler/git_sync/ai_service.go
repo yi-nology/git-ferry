@@ -256,3 +256,30 @@ func confirmErrText(err error) string {
 		return "执行失败: " + err.Error()
 	}
 }
+
+// AICancelSession POST /api/v1/ai/session/cancel?session_id=xxx —— 跨副本取消。
+// cluster 形态:取消信号落 PG,worker(可能在另一副本)在安全点收场;
+// 单机形态不支持(501):断开即 ctx 取消,已覆盖单机语义。
+// 路由挂 WriteGuard:取消是写动作(终止执行 = 动共享资源),只读角色不得操作。
+func AICancelSession(ctx context.Context, c *app.RequestContext) {
+	sessionID := strings.TrimSpace(c.Query("session_id"))
+	if sessionID == "" {
+		response.BadRequest(c, "session_id 不能为空")
+		return
+	}
+	r := getAgentRunner()
+	if r == nil {
+		response.Error(c, consts.StatusNotImplemented, "ai_disabled")
+		return
+	}
+	canceller, ok := r.Engine().(engine.SessionCanceller)
+	if !ok {
+		response.Error(c, consts.StatusNotImplemented, "cancel_unsupported")
+		return
+	}
+	if err := canceller.CancelSession(ctx, sessionID); err != nil {
+		response.Error(c, consts.StatusInternalServerError, err.Error())
+		return
+	}
+	response.Success(c, map[string]any{"session_id": sessionID, "cancelled": true})
+}

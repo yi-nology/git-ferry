@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -13,6 +14,9 @@ import (
 	"github.com/yi-nology/git-ferry/internal/agent/engine"
 	"github.com/yi-nology/git-ferry/internal/agent/tools"
 	"github.com/yi-nology/git-ferry/internal/agent/tools/toolstest"
+	"github.com/yi-nology/goagent-runtime/agentloop"
+	"github.com/yi-nology/goagent-runtime/cluster"
+
 	"github.com/yi-nology/git-ferry/internal/corebridge"
 	"github.com/yi-nology/git-ferry/internal/pkg/authz"
 )
@@ -252,4 +256,111 @@ func TestPendingFromSnapshot(t *testing.T) {
 	histAnswered := hist + `,{"Role":"tool","Content":"ok","ToolCallID":"c9"}`
 	_, _, ok = pendingFromSnapshot(&checkpoint.Snapshot{Fields: map[string]string{"history": histAnswered}})
 	assert.False(t, ok, "已答复的调用不该被当成挂起")
+}
+
+// ===== 跨副本取消(D2) =====
+//
+// ai_session_signals 是会话控制信号的共享存储:取消 POST 落在任何副本都
+// 写同一张表;worker(可能在另一副本)经 cluster.Config.Control 在认领/
+// 安全点消费(runtime worker.go cancelledSession/pausedSession)。
+// 契约:
+//   C1 Emit→Poll 可见,Ack 后 Poll 清零,重复 Ack 幂等;
+//   C2 两个 pgSignals 实例(= 两个副本)共享可见,消费全局生效;
+//   C3 等审批挂起的会话,取消信号经 SessionCanceller 落库全局可见
+//      (runtime 认领闸据此放行收场——不再「挂起不认领」空转)。
+
+// newSignalsPool 测试用副本池:search_path 与 cluster 同 schema。
+func newSignalsPool(t *testing.T, dsn string) *pgxpool.Pool {
+	t.Helper()
+	pcfg, err := pgxpool.ParseConfig(dsn)
+	require.NoError(t, err)
+	if pcfg.ConnConfig.RuntimeParams == nil {
+		pcfg.ConnConfig.RuntimeParams = map[string]string{}
+	}
+	pcfg.ConnConfig.RuntimeParams["search_path"] = cluster.DefaultSchema
+	pool, err := pgxpool.NewWithConfig(context.Background(), pcfg)
+	require.NoError(t, err)
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+// TestClusterSignals_EmitPollAckCycle C1:基础生命周期 + 幂等。
+func TestClusterSignals_EmitPollAckCycle(t *testing.T) {
+	pool := newSignalsPool(t, mustClusterPG(t))
+	sig := &pgSignals{pool: pool}
+	ctx := context.Background()
+
+	require.NoError(t, sig.Emit(ctx, "sess-1", agentloop.SignalCancel))
+	require.NoError(t, sig.Emit(ctx, "sess-1", agentloop.SignalPause))
+
+	got, err := sig.Poll(ctx, "sess-1")
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	assert.Equal(t, agentloop.SignalCancel, got[0].Type)
+	assert.Equal(t, agentloop.SignalPause, got[1].Type)
+
+	// Ack 全部 → Poll 清零;重复 Ack 幂等;他会话隔离
+	ids := []string{got[0].ID, got[1].ID}
+	require.NoError(t, sig.Ack(ctx, "sess-1", ids))
+	got2, err := sig.Poll(ctx, "sess-1")
+	require.NoError(t, err)
+	assert.Empty(t, got2)
+	require.NoError(t, sig.Ack(ctx, "sess-1", ids), "重复 Ack 必须幂等")
+	got3, err := sig.Poll(ctx, "sess-other")
+	require.NoError(t, err)
+	assert.Empty(t, got3)
+}
+
+// TestClusterSignals_CrossReplicaShared C2:两个实例(副本)共享同一 PG。
+func TestClusterSignals_CrossReplicaShared(t *testing.T) {
+	pool := newSignalsPool(t, mustClusterPG(t))
+	replicaA := &pgSignals{pool: pool}
+	replicaB := &pgSignals{pool: pool}
+	ctx := context.Background()
+
+	// 副本 A 落取消信号 ⇒ 副本 B 的 worker 侧必须读到
+	require.NoError(t, replicaA.Emit(ctx, "sess-x", agentloop.SignalCancel))
+	got, err := replicaB.Poll(ctx, "sess-x")
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, agentloop.SignalCancel, got[0].Type)
+
+	// B 消费(Ack)后 A 再 Poll 也看不到(消费全局生效)
+	require.NoError(t, replicaA.Ack(ctx, "sess-x", []string{got[0].ID}))
+	got, err = replicaB.Poll(ctx, "sess-x")
+	require.NoError(t, err)
+	assert.Empty(t, got)
+}
+
+// TestClusterEnginePG_CancelWaitingApproval C3:等审批挂起的会话,
+// 取消信号经 engine.SessionCanceller 落库全局可见。
+func TestClusterEnginePG_CancelWaitingApproval(t *testing.T) {
+	dsn := mustClusterPG(t)
+	mock := toolstest.NewMock()
+	fm := toolstest.NewFakeModel()
+	fm.Append(toolstest.FakeStep{ToolName: "run_task", ToolArgs: `{"task_key":"cancel-pg"}`})
+	fm.Append(toolstest.FakeStep{Content: "不应走到这一步"})
+	r := newClusterRunner(t, dsn, mock, fm)
+	defer func() { _ = r.Close() }()
+
+	ctx := authz.WithRole(context.Background(), authz.RoleAdmin)
+	sess := r.Sessions().Create()
+
+	// 危险工具 → 闸 suspend → tool_confirm(会话进入等待审批)。
+	evs := runClusterCtx(t, r, ctx, sess, "跑任务")
+	confirmEv, ok := findEvent(evs, engine.EventToolConfirm)
+	require.True(t, ok, "应有 tool_confirm,实得 %+v", evs)
+	_ = confirmEv
+	assert.Empty(t, mock.RunTaskKey(), "挂起态工具不得执行")
+
+	// 跨副本取消:信号落 PG 全局可见(取消 POST 落在本副本)。
+	canceller, ok := r.Engine().(engine.SessionCanceller)
+	require.True(t, ok, "cluster 引擎必须实现 SessionCanceller")
+	require.NoError(t, canceller.CancelSession(ctx, sess.SessionID()))
+
+	sig := &pgSignals{pool: newSignalsPool(t, dsn)}
+	got, err := sig.Poll(ctx, sess.SessionID())
+	require.NoError(t, err)
+	require.Len(t, got, 1, "取消信号必须落库全局可见")
+	assert.Equal(t, agentloop.SignalCancel, got[0].Type)
 }

@@ -12,6 +12,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/oagentkit/guardx/logredact"
@@ -47,6 +49,11 @@ type RunEvent struct {
 type Notifier struct {
 	cfg    *Config
 	client *http.Client
+	// wg/pending 在途异步发送的 join 面:停机时 Close(ctx) 有界等待,
+	// drift/drill 这类恒发告警不再被进程退出杀掉最后一批。
+	// pending 是超时留痕用的近似计数(与 wg 同增同减)。
+	wg      sync.WaitGroup
+	pending atomic.Int32
 }
 
 // New 创建通知器;cfg 为空时返回可安全调用的空实现。
@@ -63,6 +70,7 @@ func New(cfg *Config) *Notifier {
 }
 
 // NotifyRun 异步派发运行结束通知(不阻塞调用方)。
+// 发送进 wg 跟踪:停机时 Close 有界等待,不再静默丢最后一批。
 func (n *Notifier) NotifyRun(ev *RunEvent) {
 	if n == nil || ev == nil || !n.cfg.Enabled() {
 		return
@@ -70,7 +78,9 @@ func (n *Notifier) NotifyRun(ev *RunEvent) {
 	if n.cfg.OnlyFail && ev.Status == "success" {
 		return
 	}
+	n.track()
 	async.GoSafe(func() {
+		defer n.untrack()
 		// 每个渠道各自限时(见 send*),不再共用一个总超时 ——
 		// 否则前一个渠道慢就把后面渠道的预算吃光。
 		n.pushAll(context.Background(), ev)
@@ -157,7 +167,9 @@ func (n *Notifier) NotifyDrillFailure(ev *DrillFailureEvent) {
 	if runEv.EndAt.IsZero() {
 		runEv.EndAt = time.Now()
 	}
+	n.track()
 	async.GoSafe(func() {
+		defer n.untrack()
 		n.pushDriftAll(context.Background(), runEv)
 	})
 }
@@ -182,9 +194,42 @@ func (n *Notifier) NotifyDrift(ev *DriftEvent) {
 	if runEv.EndAt.IsZero() {
 		runEv.EndAt = time.Now()
 	}
+	n.track()
 	async.GoSafe(func() {
+		defer n.untrack()
 		n.pushDriftAll(context.Background(), runEv)
 	})
+}
+
+// track/untrack 在途发送计数:wg 供 Close 阻塞等待,pending 供超时留痕。
+func (n *Notifier) track() {
+	n.pending.Add(1)
+	n.wg.Add(1)
+}
+
+func (n *Notifier) untrack() {
+	n.pending.Add(-1)
+	n.wg.Done()
+}
+
+// Close 排空在途异步通知,停机不再丢最后一批(drift/drill 告警)。
+// ctx 限时:到期返回仍未完成的数量(供停机日志留痕);在途单条发送
+// 由渠道各自的 8s 超时兜底,不会无限挂。可重复调用;nil 安全。
+func (n *Notifier) Close(ctx context.Context) int {
+	if n == nil {
+		return 0
+	}
+	done := make(chan struct{})
+	async.GoSafe(func() {
+		n.wg.Wait()
+		close(done)
+	})
+	select {
+	case <-done:
+		return 0
+	case <-ctx.Done():
+		return int(n.pending.Load())
+	}
 }
 
 // pushDriftAll 漂移专用推送:与 pushAll 同渠道,但不做 wantEvent 过滤。

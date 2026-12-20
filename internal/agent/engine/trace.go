@@ -1,6 +1,21 @@
 package engine
 
-import "time"
+import (
+	"context"
+	"time"
+)
+
+// SessionCanceller 可选能力:跨副本会话取消(cluster 形态实现)。
+//
+// 分布式部署的实缺口:client 断开只停**本副本**的事件消费,worker 可能
+// 在另一个副本继续跑(事件面是真相,跑完落库 —— 这是既有设计);缺的
+// 是「显式叫停」:失控会话/用户改主意时,取消信号落共享存储,worker 在
+// 安全点消费。单机形态不实现(断开即 ctx 取消,已够用)。
+type SessionCanceller interface {
+	// CancelSession 给会话发取消信号;幂等(重复取消无害)。信号落
+	// 共享存储(PG),任何副本的 worker 都会在安全点消费。
+	CancelSession(ctx context.Context, sessionID string) error
+}
 
 // TraceProbe 可选能力:会话执行轨迹报告(八问)。
 //

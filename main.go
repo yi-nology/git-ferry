@@ -297,6 +297,13 @@ func main() {
 			}
 		}
 		syncSvc.Stop()
+		// 排空在途通知:syncSvc.Stop 等完运行收尾后,最后一批
+		// (失败补偿/演练/漂移告警)的异步发送在此有界等待,不再被退出杀掉。
+		drainCtx, drainCancel := context.WithTimeout(context.Background(), 6*time.Second)
+		if pending := notifier.Close(drainCtx); pending > 0 {
+			logger.Warn("notify drain timeout, in-flight notifications dropped", "pending", pending)
+		}
+		drainCancel()
 		// webhook 限流器带后台空闲回收 goroutine,退出前关闭
 		git_sync.CloseWebhookRateLimiter()
 	}

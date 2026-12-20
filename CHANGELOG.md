@@ -2,6 +2,41 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.32.0] - 2026-12-20
+
+### Fixed
+
+- **挂起期对话挂死修复（真实分布式缺陷）**：审批挂起期间再发消息，
+  旧实现照常投递任务——runtime v0.21 起认领闸对「等待审批」会话不认领
+  （防空转风暴），任务无人执行，消费端 SSE 干等到超时（集成实测挂死
+  10.5s 判例；生产表现 = 挂起期每条消息都把前端卡满超时窗）。修复：
+  壳侧本地短路——暂存消息 + 从快照重发确认卡（模型零调用），与既有
+  「挂起短路」契约逐字对齐。该缺陷随 goagent 依赖大版本跳引入，CI 从
+  未跑过 cluster PG 集成套件（无 DSN 即 skip）⇒ 静默断掉；本轮已实测
+  修红（10.5s 挂死 → 0.29s 全链路绿）。
+
+### Added
+
+- **跨副本会话取消**：cluster 引擎接上 runtime `agentloop.Control` 缝——
+  新增 `ai_session_signals` PG 信号表（pgSignals：Emit/Poll/Ack，幂等），
+  `engine.SessionCanceller` 能力面 + `POST /api/v1/ai/session/cancel`
+  （WriteGuard，单机形态 501 cancel_unsupported）；取消信号落 PG 全局
+  可见，worker 在安全点收场——失控会话有了显式叫停出口。PG 集成三契约
+  实测：生命周期/幂等、跨副本共享可见、等审批会话取消信号全局可见。
+- **多副本 K8s 部署清单**：`deploy/k8s/`（namespace/mysql StatefulSet/
+  redis/git-ferry ×2 副本 + Secret 环境变量注入），`mode: distributed`
+  硬约束由 core 启动期 fail-fast 把关，全部清单过集群 dry-run。
+
+### Changed
+
+- **通知停机排空**：Notifier 异步发送进 WaitGroup 跟踪，`Close(ctx)`
+  有界等待在途通知收尾（超时返回未完成数供停机日志留痕）——进程退出
+  丢弃最后一批（失败补偿/演练/漂移告警）的问题收口；接入 main 关停序
+  （syncSvc.Stop 之后、限流器关闭之前，6s 预算）。
+- **依赖地板追平**：pkg v0.84.0→v0.85.0、go-git-platform v1.15.1→v1.15.2
+  （与 core 同水位）；core v0.81.0→v0.82.0（触发窗共享 + 审计日期过滤
+  时区修复收编）。
+
 ## [v3.31.0] - 2026-12-20
 
 ### Changed

@@ -35,6 +35,7 @@ import (
 	"github.com/oekit/pkg/convert"
 	"github.com/oekit/pkg/ctxscope"
 	"github.com/oekit/pkg/errors"
+	"github.com/oekit/pkg/stringx"
 
 	"github.com/cloudwego/eino-ext/components/model/openai"
 	"github.com/cloudwego/eino/components/model"
@@ -82,6 +83,9 @@ type clusterEngine struct {
 	journal *pgstore.JournalStore
 	pool    *pgxpool.Pool
 	parked  *pgParked
+	// signals 会话控制信号面(跨副本取消):宿主生产(CancelSession),
+	// worker 经 cluster.Config.Control 在安全点消费。
+	signals *pgSignals
 	model   *goagentModel
 	budget  roundguard.Budget
 	// memManifest 记忆摘要。⚠️ cluster 的 System 在 Start 时定格,
@@ -164,6 +168,7 @@ func NewGoagentClusterEngineWithModel(cfg *Config, cm model.BaseModel[*schema.Me
 		journal:     pgres.Journal(),
 		pool:        pool,
 		parked:      &pgParked{pool: pool},
+		signals:     &pgSignals{pool: pool},
 		model:       newGoagentModel(cm, infos),
 		budget:      roundguard.Budget{MaxRounds: defaultMaxRounds},
 		memManifest: cfg.MemoryManifest,
@@ -194,6 +199,10 @@ func NewGoagentClusterEngineWithModel(cfg *Config, cm model.BaseModel[*schema.Me
 		DeltaSink:    e.publishDelta,
 		TaskIdentity: encodeClusterIdentity,
 		GateIdentity: decodeClusterIdentity,
+		// 会话控制面:跨副本取消(ai_session_signals)。worker 在安全点
+		// 消费 pause/cancel(runtime worker.go 已有消费面);steer/queue
+		// 词表也一并支持,宿主暂只生产 cancel。
+		Control: e.signals,
 	}, dsn)
 	if err != nil {
 		pool.Close()
@@ -239,6 +248,16 @@ func ensureClusterTables(ctx context.Context, pool *pgxpool.Pool) error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS ai_stream_deltas_session
 		 ON ai_stream_deltas (session_id, seq)`,
+		`CREATE TABLE IF NOT EXISTS ai_session_signals (
+			id         BIGSERIAL PRIMARY KEY,
+			sig_id     TEXT NOT NULL,
+			session_id TEXT NOT NULL,
+			kind       TEXT NOT NULL,
+			consumed_at BIGINT NOT NULL DEFAULT 0,
+			created_at BIGINT NOT NULL DEFAULT 0
+		)`,
+		`CREATE INDEX IF NOT EXISTS ai_session_signals_pending
+		 ON ai_session_signals (session_id) WHERE consumed_at = 0`,
 	} {
 		if _, err := tx.Exec(ctx, ddl); err != nil {
 			return errors.Wrap(err, "初始化 cluster 自有表失败")
@@ -255,6 +274,18 @@ func (e *clusterEngine) ResetTrace(sessionID string) {
 	e.tr.Reset(sessionID)
 	// 顺带回收会话串行闸档位(空闲才删;同会话再次 Run 按首次使用重建)。
 	_ = e.locks.Delete(sessionID)
+}
+
+// CancelSession 跨副本取消(engine.SessionCanceller):取消信号落 PG,
+// 任何副本的 worker 都会在安全点(runtime worker.go cancelledSession)
+// 消费并把任务收场 —— 失控会话不再只能等它自己跑完。
+// 幂等:重复取消产生多条信号,worker 消费一次即收场,余量被 Ack 清掉。
+func (e *clusterEngine) CancelSession(ctx context.Context, sessionID string) error {
+	if err := e.signals.Emit(ctx, sessionID, agentloop.SignalCancel); err != nil {
+		return err
+	}
+	logger.Info("会话取消信号已落库", "session", sessionID)
+	return nil
 }
 
 // ToolsRegistry 与对话同一份工具注册表(MCP 端点共享,策略/委派任务板单源)。
@@ -324,6 +355,74 @@ func (e *clusterEngine) Close() error {
 	}
 	if e.pool != nil {
 		e.pool.Close()
+	}
+	return nil
+}
+
+// ---- 会话控制信号(PG,跨副本可见;agentloop.Control 的宿主实现) ----
+
+// pgSignals 会话控制信号存储:显式取消(失控会话叫停)走这里落库,
+// worker 经 cluster.Config.Control 在安全点消费(runtime worker.go
+// cancelledSession/pausedSession 已有消费面,宿主只补「信号生产 + 存储」)。
+// 信号幂等:sig_id 唯一,重复 Ack 无害;Poll 只吐未消费的。
+type pgSignals struct {
+	pool *pgxpool.Pool
+}
+
+var _ agentloop.Control = (*pgSignals)(nil)
+
+// Emit 落一条控制信号。kind = agentloop.SignalType(pause|cancel|steer|queue)。
+func (p *pgSignals) Emit(ctx context.Context, sessionID string, kind agentloop.SignalType) error {
+	if sessionID == "" {
+		return errors.New("cluster 控制信号会话 ID 为空")
+	}
+	// sig_id 只要会话内唯一即可:crypto/rand 失败(近乎不可能)退化为
+	// 单调纳秒时间戳,幂等语义不受影响。
+	sigID, err := stringx.RandomToken(16, stringx.TokenHex)
+	if err != nil {
+		sigID = fmt.Sprintf("sig-%d", time.Now().UnixNano())
+	}
+	if _, err := p.pool.Exec(ctx,
+		`INSERT INTO ai_session_signals (sig_id, session_id, kind, created_at)
+		 VALUES ($1, $2, $3, extract(epoch from now())::bigint)`,
+		sigID, sessionID, string(kind)); err != nil {
+		return errors.Wrap(err, "落控制信号失败", "session", sessionID, "kind", kind)
+	}
+	return nil
+}
+
+// Poll 读未消费信号(agentloop.Control;worker 安全点调用)。
+// id 即会话 ID(cluster Submit 把 TaskID 钉成 sessionID)。
+func (p *pgSignals) Poll(ctx context.Context, sessionID string) ([]agentloop.Signal, error) {
+	rows, err := p.pool.Query(ctx,
+		`SELECT sig_id, kind FROM ai_session_signals
+		 WHERE session_id = $1 AND consumed_at = 0 ORDER BY id`, sessionID)
+	if err != nil {
+		return nil, errors.Wrap(err, "读控制信号失败", "session", sessionID)
+	}
+	defer rows.Close()
+	var out []agentloop.Signal
+	for rows.Next() {
+		var id, kind string
+		if err := rows.Scan(&id, &kind); err != nil {
+			return nil, errors.Wrap(err, "扫控制信号失败", "session", sessionID)
+		}
+		out = append(out, agentloop.Signal{ID: id, Type: agentloop.SignalType(kind)})
+	}
+	return out, rows.Err()
+}
+
+// Ack 标记信号已消费(进入 checkpoint 后调用;重复 Ack 幂等)。
+func (p *pgSignals) Ack(ctx context.Context, sessionID string, ids []string) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := p.pool.Exec(ctx,
+		`UPDATE ai_session_signals SET consumed_at = extract(epoch from now())::bigint
+		 WHERE session_id = $1 AND sig_id = ANY($2) AND consumed_at = 0`,
+		sessionID, ids)
+	if err != nil {
+		return errors.Wrap(err, "确认控制信号失败", "session", sessionID)
 	}
 	return nil
 }
@@ -494,12 +593,30 @@ func (e *clusterEngine) Run(ctx context.Context, sess engine.Session, in engine.
 		cancel()
 		return nil, nil, errors.Wrap(lerr, "读会话快照失败", "session", sessionID)
 	}
-	// 挂起期消息暂存:进 Run 前会话已挂起 ⇒ 本消息未入历史,不存会丢
-	// (worker 对挂起会话短路,消息不会被处理;批准后由 ApproveCall 投递)。
+	// 挂起期消息暂存:进 Run 前会话已挂起 ⇒ 本消息未入历史,不存会丢。
+	// **本地短路重发确认卡**(不投递任务):runtime v0.21 起认领闸对等审批
+	// 会话不认领(worker.go「挂起等审批的会话不认领」,防空转风暴),投了
+	// 也无人执行,消费端只会干等到超时 —— 短路职责由宿主承担:模型不再
+	// 被调,确认卡从快照重发,与既有「挂起短路」语义逐字一致。
 	if lerr == nil && snap.Status == agentloop.StatusAwaitingApproval && in.Message != "" {
 		if perr := e.parked.Park(ctx, sessionID, in.Message); perr != nil {
 			logger.Warn("挂起期消息暂存失败", "error", perr, "session", sessionID)
 		}
+		ev := engine.Event{Type: engine.EventToolConfirm}
+		if call, callID, ok := pendingFromSnapshot(&snap); ok {
+			ev.Token = callID
+			ev.Tool = call.Name
+			ev.Args = strutil.Truncate(call.Arguments, 300)
+		} else {
+			// 快照读不到挂起调用(PG 抖动/已被清):卡照发,Token 空由前端
+			// 当错误呈现 —— 比静默不发可诊断。
+			logger.Warn("cluster 挂起确认卡缺 callID", "session", sessionID)
+		}
+		emit(ev)
+		emit(engine.Event{Type: engine.EventDone})
+		close(out)
+		cancel()
+		return out, cancel, nil
 	}
 	// 本轮身份放进 ctx:TaskIdentity(Config 级闭包)在 Submit 内读它,
 	// 编码进 Task.Tenant 随任务跨副本;没带角色的请求编码为空 Role,

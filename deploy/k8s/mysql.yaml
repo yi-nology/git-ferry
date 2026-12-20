@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Secret
+metadata:
+  name: gitferry-mysql
+  namespace: gitferry
+type: Opaque
+stringData:
+  MYSQL_ROOT_PASSWORD: "gitferry-drill-Y2z2"
+  MYSQL_DATABASE: "gitferry"
+  MYSQL_USER: "gitferry"
+  MYSQL_PASSWORD: "gitferry-drill-Y2z2"
