@@ -17,7 +17,7 @@ require (
 	github.com/oagentkit/guardx v0.34.0
 	github.com/oekit/authx v0.20.0
 	github.com/oekit/bootstrap v0.9.2
-	github.com/oekit/concurrency v0.51.0
+	github.com/oekit/concurrency v0.52.0
 	github.com/oekit/core v0.23.1
 	github.com/oekit/hertz v0.19.3
 	github.com/oekit/hertz/render v0.1.3
