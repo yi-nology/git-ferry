@@ -102,6 +102,10 @@ type shellOverlay struct {
 	Server struct {
 		APIKey     string `yaml:"api_key"`
 		APIKeyRole string `yaml:"api_key_role"`
+		// TrustedProxies 可信代理网段(CIDR)。空 = 不信任任何代理头
+		// (XFF 一律忽略,ClientIP=直连对端);反代/Ingress 部署必须配置,
+		// 否则限流与审计看到的全是代理 IP(P2b,2026-12-20 安全深扫)。
+		TrustedProxies []string `yaml:"trusted_proxies"`
 	} `yaml:"server"`
 	Auth     *AuthSettings     `yaml:"auth"`
 	Notify   *notify.Config    `yaml:"notify"`

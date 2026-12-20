@@ -2,6 +2,29 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.34.0] - 2026-12-20
+
+### Fixed
+
+- **任务工作目录浏览的任意文件读取**（P1，安全深扫）：`/api/v1/ops/repo-files`
+  的 `task_key` 未校验即拼进 workdir 根路径——`?task_key=..%2F..` 把 root
+  带出冷备目录，后续对 `path` 参数的清洗只约束相对段、约束对象错误，
+  一次 GET 即可读服务器任意文件（含 DB DSN/OIDC secret 等配置）。修复：
+  task_key 收敛为扁平 token 白名单（`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`），
+  遍历/分隔符/绝对路径一律 400。判别性回归：7 种遍历形态全部拒绝、
+  合法 token 不受影响。
+- **执行历史删除补上项目写权限**（P2a）：`POST /api/v1/sync/history/delete`
+  此前只校验 id>0 即删——readonly（含 OIDC 默认角色）可批量删除任意执行
+  历史；同族 TaskDelete/TaskUpdate/TaskRun 的 GetTask → RequireProject
+  (ActionWrite) 守卫矩阵唯独漏了这条。修复：run → task → project 归属
+  链 + 写权限校验，readonly 403 + authz.deny 审计，admin 照常。
+- **ClientIP 信任边界**（P2b 配套）：hertz 缺省信任 0.0.0.0/0，
+  `X-Forwarded-For` 可被任意伪造——登录限流按 IP 的维度可被轮换头绕过、
+  审计 IP 可被污染。新增 `server.trusted_proxies`（CIDR 列表，非法值
+  拒绝启动）；未配置 = 不信任任何代理头（安全默认），反代/Ingress 部署
+  须显式配置。核心侧配套「仅用户名」维度指数退避（core v0.83.0），IP
+  轮换对已知用户名的爆破失效。
+
 ## [v3.33.0] - 2026-12-20
 
 ### Changed

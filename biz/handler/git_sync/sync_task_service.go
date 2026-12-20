@@ -264,6 +264,11 @@ func TaskHistory(ctx context.Context, c *app.RequestContext) {
 }
 
 // DeleteHistory 删除单条同步执行历史(失败记录清理用)。
+//
+// 写守卫(P2a,2026-12-20 安全深扫):run → task → project 归属链 +
+// ActionWrite 校验——此前只校验 id>0 即删,readonly(含 OIDC 默认角色)
+// 可批量删除任意执行历史;同族 TaskDelete/TaskUpdate/TaskRun 的守卫矩阵
+// 唯独漏了这条。
 func DeleteHistory(ctx context.Context, c *app.RequestContext) {
 	var req sync_task.DeleteHistoryReq
 	if err := c.BindAndValidate(&req); err != nil {
@@ -272,6 +277,22 @@ func DeleteHistory(ctx context.Context, c *app.RequestContext) {
 	}
 	if req.ID <= 0 {
 		response.BadRequest(c, "id is required")
+		return
+	}
+
+	// 归属链:run.task_key → task.project_id → RequireProject(write)。
+	// taskKey 空串 = 按 ID 全局查唯一一条(repo 契约)。
+	run, err := GetSyncService().GetSyncRunByID(ctx, "", uint(req.ID))
+	if err != nil {
+		response.FromError(c, err)
+		return
+	}
+	task, terr := GetSyncService().GetTask(ctx, run.TaskKey)
+	if terr != nil {
+		response.FromError(c, terr)
+		return
+	}
+	if !RequireProject(ctx, c, authz.ActionWrite, task.ProjectID, "history", strconv.FormatInt(req.ID, 10)) {
 		return
 	}
 

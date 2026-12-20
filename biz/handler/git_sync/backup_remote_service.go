@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
@@ -84,12 +85,22 @@ func PushBackup(ctx context.Context, c *app.RequestContext) {
 	})
 }
 
+// taskKeyToken task_key 的合法形态:扁平 token(单层目录名)——workdir 按
+// task_key 一级展开,含路径分隔符/`..`/绝对路径的取值会把 root 带出
+// TempDir(P1,2026-12-20 安全深扫:`..%2F..` 构成任意文件读取;后续对
+// path 参数的清洗只约束 rel,约束对象错误)。
+var taskKeyToken = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
 // RepoFiles GET /api/v1/ops/repo-files?task_key=&path=
 // 只读浏览任务 workdir 中的文件/目录（救援用）。path 相对 workdir，禁止 ..。
 func RepoFiles(ctx context.Context, c *app.RequestContext) {
 	taskKey := c.Query("task_key")
 	if taskKey == "" {
 		response.BadRequest(c, "task_key is required")
+		return
+	}
+	if !taskKeyToken.MatchString(taskKey) {
+		response.BadRequest(c, "task_key must be a flat task token")
 		return
 	}
 	svc, ok := requireSyncService(c)
