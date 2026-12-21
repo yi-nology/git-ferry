@@ -39,7 +39,7 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
   `GOWORK=off` 做发布态构建校验。
 - **搬迁元数据能力 UI/CLI/MCP 全可达**：11 类 `metadata_types` 在创建弹窗、
   CLI `--metadata-types` 与 MCP `metadata_types` 暴露；验收未在真实双 GitLab
-  实例上执行（以 fake 平台全链路自动化测试覆盖，偏差与手工清单见设计文档 §18）。
+  实例上执行（以 fake 平台全链路自动化测试覆盖；偏差见设计文档 §18，手工验收清单见 §15.2）。
 
 ## [v3.36.0] - 2026-12-21
 

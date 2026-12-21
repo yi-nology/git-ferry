@@ -226,7 +226,8 @@ prepare ──(全部仓库预检+种子成功)──▶ dual_write ──(Verif
    - 种子策略探测：默认 `api_replay`；若配置了 `gitlab_native_import` 则实测导出/导入接口与权限，不可用明确退回并记录；
    - 源仓存在未支持的 CI/Runner/Registry 等内容时记入 `unsupported` 提示（不阻塞）。
 2. **目标仓准备**：创建目标仓（或绑定已存在的空仓），写目标 `Repo` 记录与项目归属；
-   初始化为只读：目标成员角色降为 Reporter（保留调度机器人所需的最小特权身份），记录原始成员/角色供 cutover 恢复。
+   初始化为只读：按源仓协作者（`member_map` 可选，缺省同名兜底）在目标侧添加/设为 `read`
+   只读；cutover 时按源仓当前成员权限与 `member` 映射恢复角色（不记录 prepare 时原始成员快照）。
 3. **Git 种子**：创建并运行托管 `SyncTask`（`SyncMode=all`、`* → *`、tags/LFS/submodules/prune/force=allow`），
    等待所有 refs 推送完成；存在 wiki 时另建 wiki 同步任务。
 4. **元数据种子**（`api_replay`，按依赖顺序，全部走 `MigrationMapping` pending 模式）：
@@ -326,7 +327,7 @@ cutover 是持久化步骤序列（`MigrationRun` 记录每一步，进程崩溃
 | Wiki | Git wiki 仓同步（`SyncWiki`）或独立 wiki git 任务 | 周期 ref 回扫 + 触发同步 | 页面附件随 git 复制；不支持的 wiki 特性报告 |
 | 项目设置 | `UpdateRepo`（description/default_branch/private 等 SDK 可表达字段） | 周期回扫对比 | CI/CD 变量、Runner、集成、Deploy Key 等不迁移，报告列出 |
 | 保护分支 | `CreateBranchProtection`/`UpdateBranchProtection` 按 SDK 模型映射 | 周期回扫对比 | 无法表达的高级规则报告 |
-| 成员 | 按 `member_map` 添加目标用户并记录角色；双写期强制 Reporter 只读 | 周期回扫对比 | 未映射用户跳过并报告；机器人/项目访问令牌不计入成员双写 |
+| 成员 | 遍历源仓协作者（`member_map` 可选，缺省同名兜底）在目标侧添加/设为 `read`；cutover 按源仓当前角色恢复 | 周期回扫对比 | 目标查无用户（或映射为空）降级跳过并报告；不做机器人/服务账号/项目访问令牌过滤（源仓列出的全部协作者均按成员处理） |
 
 ### 8.2 种子（全量）
 
@@ -400,7 +401,7 @@ cutover 是持久化步骤序列（`MigrationRun` 记录每一步，进程崩溃
 ## 9. 目标只读与防回环
 
 1. **权限侧只读**：双写期目标项目成员统一降为 Reporter（只读）；GitLab 迁移机器人使用独立高权限凭据
-   （项目/组访问令牌或专用服务账号，不随成员降权受影响），并在 prepare 记录目标原始成员快照供 cutover 恢复。
+   （项目/组访问令牌或专用服务账号，不随成员降权受影响）；cutover 时按源仓当前成员权限与 `member` 映射恢复角色。
 2. **来源侧单点消费**：只消费绑定为 `SourceRepoKey` 的仓库事件；目标仓不建迁移 webhook、不建反向任务；
    即便平台把目标写入事件投递到同一回调，因目标仓不在活跃迁移源中而被忽略。
 3. **代码侧兜底**：元数据 worker 在对目标写入前检查活动状态与 `TargetWritable`；只读阶段发现目标已有旁路对象，
@@ -600,7 +601,7 @@ API Key scope 与 RBAC 沿用现有项目作用域（manage 才能写，readonly
 | 系统备注 | `IssueComment.System` 仅 GitLab adapter 从 `Note.System` 填充（SDK v1.18.0），其他平台恒 `false`；源侧系统评论/备注跳过、note webhook `object_attributes.system=true` 不入队、目标侧系统评论不参与「多余评论」判定；跳过数量汇入 `unsupported/system_notes` 警告。 |
 | MR 保真 | 源 `merged` 映射为目标 `closed` 并补一条幂等镜像说明 `Mirrored from source merged MR !<iid> (<head sha>)`，不重放合并动作；draft 源 MR 以非草稿创建/收敛并记 `unsupported/draft/<iid>`；approvals / reviewers / assignees 不复制；MR 评论统一走普通 note（`CreateCRNote` / `UpdateCRNote` / `DeleteCRNote`），不保留行内讨论定位与 resolved 状态。 |
 | Release | tag / title / body / draft / prerelease 对齐；release assets 不复制（seed 记 degraded，Parity 报 `unsupported/release_assets/<tag>` 及数量）；源 release 删除按 `propagate_deletes` 传播。 |
-| 成员 | 双写期遍历源仓协作者（`policy.member_map` 可选，缺省同名兜底），在目标侧设为 `read`（既有非 `read` 角色先移除再按 `read` 添加）；目标平台查无此用户时降级跳过、不留失败映射；cutover 仅按已收敛的 `member` 映射恢复角色，且角色取**源仓当前权限**（不是 prepare 时快照）；映射成员已不在目标协作者中则拒绝部分恢复并回滚（fail-closed），恢复中途失败会确定性补偿回 `read`。Issue assignee 仅按 `member_map` 或目标同名成员映射，未命中省略并记 degraded；机器人/项目访问令牌不计入。 |
+| 成员 | 双写期遍历 `ListCollaborators` 返回的源仓全部协作者（`policy.member_map` 可选，缺省同名兜底），在目标侧设为 `read`（既有非 `read` 角色先移除再按 `read` 添加）；目标平台查无此用户或映射为空时降级跳过、不留失败映射；cutover 仅按已收敛的 `member` 映射恢复角色，且角色取**源仓当前权限**（不是 prepare 时快照）；映射成员已不在目标协作者中则拒绝部分恢复并回滚（fail-closed），恢复中途失败会确定性补偿回 `read`。**不做机器人/服务账号/项目访问令牌过滤**：源仓列出的全部协作者（含 service account / bot / 项目成员）均按成员处理（双写期设 `read`、cutover 按源当前权限恢复）。Issue assignee 仅按 `member_map` 或目标同名成员映射，未命中省略并记 degraded。 |
 | Wiki | `wiki_page` 仅将托管 `SyncTask.SyncWiki` 置 `true`（Wiki git 仓走现有 Git 同步），不调用平台 Wiki API；Parity 只检查托管任务 `SyncWiki` 配置，逐页/分支引用 diff 未实现，固定输出 `unsupported/wiki/refs` 警告。 |
 | LFS / 子模块 | 托管 `SyncTask` 启用 tags / submodules / prune / force，但 **M2 未实现源仓 LFS 自动探测与 `GitLFS` 开启**（任务 `GitLFS` 保持默认 false，preflight 也未探测 LFS 存在性）；需要 LFS 的仓库上线前须另行评估/手工处理。 |
 | 分支保护 / 设置 | 仅对齐 SDK 可表达字段（保护分支指纹覆盖 branch/rule name、required approving reviews、required status checks/contexts、force push/deletion、push whitelist、signed commits、protected file patterns、code owner/admin 等字段；项目设置仅 description / default_branch / private）；源 description 为空时无法清空目标非空 description（seed 记 degraded，Parity 按精确值比较会如实报 fail）；CI/CD 变量、Runner、Deploy Key 等按非目标不迁移。 |
@@ -609,4 +610,4 @@ API Key scope 与 RBAC 沿用现有项目作用域（manage 才能写，readonly
 | Outbox | `migration.parity_passed` / `migration.parity_failed` / `migration.drift` 仅落 `outbox_events`（`TaskKey="migration:<campaign_key>"`、`RunID=0`）；core outbox 分发器尚无迁移主题分支、壳层通知渠道未接线，事件行保留待后续消费者接入。sweep 仅在 drift `warnings > 0` 时发 `migration.drift`，degraded 说明单独计数不触发漂移事件。 |
 | 目标 IID | Parity 对 issue/MR 映射行做源/目标编号数值相等检查（类别 `iid`，不可豁免），不一致阻塞 cutover；不自动改写交叉引用。 |
 | 托管任务标识 | 仓库对记录 `sync_task_key` 并在前端详情展示；任务列表页「由搬迁活动托管」标识未实现（无 `managed_by` 字段）。 |
-| 真实 E2E | 本环境无真实双 GitLab 实例，未执行真实跨实例 E2E 与故障注入；全链路由 fake 平台/metadata 自动化测试覆盖（见 §15.1 与 M3 Task5 验收覆盖映射），手工验收清单见 §15.2。 |
+| 真实 E2E | 本环境无真实双 GitLab 实例，未执行真实跨实例 E2E 与故障注入；全链路由 fake 平台/metadata 自动化测试覆盖（prepare/种子 → verify → cutover/成员角色恢复 → 回滚，以及事件/回扫/worker/豁免分支），手工验收清单见 §15.2。 |

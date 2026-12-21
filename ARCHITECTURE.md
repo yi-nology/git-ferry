@@ -391,7 +391,7 @@ func matchBranch(pattern, branch string) bool {
 `internal/cli` 基于 cobra，命令组：`repo` / `task` / `history` / `histsync` / `migration` / `ops` / `platform` / `webhook`，外加 `auth` / `config` / `schema` / `api` / `version`。
 
 - **输出统一 Envelope**：`{ok, data, error, meta}`；`--format json|table|yaml`。
-- **危险操作确认门**：`task +run`、`ops +drill`、`ops +metadata-restore --execute`、`migration +prepare/+verify/+cutover/+rollback/+waiver-*` 等缺 `--yes` 时返回 409。
+- **危险操作确认门**：`task +run`、`ops +drill`、`ops +metadata-restore --execute`、`migration +create/+add-repo/+prepare/+verify/+cutover/+rollback/+waiver-*` 等缺 `--yes` 时返回 409。
 - **搬迁命令组**：`migration +list/+get/+create/+add-repo/+repos/+prepare/+verify/+cutover/+rollback/+runs/+parity/+waivers/+waiver-add/+waiver-delete`（14 子命令，flag allowlist 拒绝未消费参数，写操作本地校验必填项）。
 - **拒绝无用参数**：`histsync` 子命令若收到本命令不消费的 flag，直接报错退出（静默丢弃比报错危险得多 —— 让人以为操作生效了）。
 - **凭据不进命令历史**：写凭据用 `--credential-file`。
