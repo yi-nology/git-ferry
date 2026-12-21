@@ -13,6 +13,7 @@
 | [acp-external-agent-design.md](acp-external-agent-design.md) | 实施中 | 外部 AI coding 工具接入（ACP）：执行后端可插拔、内置 eino / acpx / 原生 stdio 三种后端、领域工具经本服务 `/mcp` 复用、权限与治理边界 |
 | [history-sync-design.md](history-sync-design.md) | 现行 | 历史同步（双仓内容差异发布）：计划 → 冲突裁决 → 移植 → 推送 + 审计链 |
 | [history-sync-baseline.md](history-sync-baseline.md) | 实测基线 | 历史同步的实测数据来源（可复现 + 回归门禁） |
+| [migration-dual-write-design.md](migration-dual-write-design.md) | 设计已确认，待实施 | 仓库搬迁双写（跨实例 GitLab）：搬迁活动状态机 + 旧仓唯一写/新仓只读跟随 + Git/元数据双写 + 校验切换回滚 |
 
 ## 约定
 
