@@ -162,6 +162,10 @@ func AddMigrationRepo(ctx context.Context, c *app.RequestContext) {
 	if !RequireProject(ctx, c, authz.ActionWrite, camp.ProjectID, "migration", camp.Key) {
 		return
 	}
+	// 跨项目引用守卫:只持有活动项目写权限不得把别的项目的仓库拉进搬迁。
+	if !requireRepoWrite(ctx, c, req.SourceRepoKey, "migration", camp.Key) {
+		return
+	}
 	mr, err := svc.AddMigrationRepo(ctx, req.CampaignID, &model.AddMigrationRepoRequest{
 		SourceRepoKey: req.SourceRepoKey, TargetOwner: req.TargetOwner, TargetName: req.TargetName,
 	})
