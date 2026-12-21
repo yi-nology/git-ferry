@@ -1,5 +1,5 @@
 import { computed, ref } from 'vue'
-import { chatStream, getAIDelegateStatus, getAIStatus, respondPermission } from '@/api/ai'
+import { cancelAISession, chatStream, getAIDelegateStatus, getAIStatus, respondPermission } from '@/api/ai'
 import type {
   AIEvent,
   AIStatus,
@@ -242,6 +242,13 @@ export function useAIChat() {
 
   function cancelStream() {
     abort?.abort()
+    // 服务端取消(cluster 形态):worker 可能在另一副本继续跑——本地 abort
+    // 只停本端事件消费。best-effort:单机形态 501/无会话 404 静默吞掉,
+    // 不影响客户端侧收敛;失败不弹错(停止动作本身已达成)。
+    const sid = sessionId.value
+    if (sid) {
+      cancelAISession(sid).catch(() => {})
+    }
   }
 
   function reset() {

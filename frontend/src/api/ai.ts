@@ -31,6 +31,16 @@ export interface AIDelegateStatus {
   message?: string
 }
 
+/** 会话取消(cluster 形态跨副本;单机形态后端 501 cancel_unsupported)。 */
+export async function cancelAISession(sessionId: string): Promise<void> {
+  const auth = useAuthStore()
+  await statusHttp.post(
+    `/ai/session/cancel?session_id=${encodeURIComponent(sessionId)}`,
+    null,
+    { headers: { 'X-API-Key': auth.getApiKey() ?? '' } },
+  )
+}
+
 /**
  * 查外部 agent 委派任务状态(轮询用)。
  *

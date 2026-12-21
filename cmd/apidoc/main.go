@@ -622,6 +622,25 @@ func addCustomPaths(paths, schemas map[string]any) {
 			},
 		},
 	}
+	// 会话取消(跨副本,cluster 形态):取消信号落 PG,worker(可能在另一副本)
+	// 在安全点收场;单机形态 501 cancel_unsupported。路由挂 WriteGuard。
+	paths["/api/v1/ai/session/cancel"] = map[string]any{
+		"post": map[string]any{
+			"tags":        []string{"AI"},
+			"summary":     "取消 AI 会话(跨副本)",
+			"description": "cluster 形态:取消信号落 PG,worker 在安全点收场;单机形态返回 501 cancel_unsupported。需写权限。",
+			"parameters": []map[string]any{{
+				"name": "session_id", "in": "query", "required": true,
+				"schema":      map[string]any{"type": "string"},
+				"description": "会话 ID",
+			}},
+			"responses": map[string]any{
+				"200": map[string]any{"description": "已受理(session_id/cancelled)"},
+				"403": map[string]any{"description": "无写权限"},
+				"501": map[string]any{"description": "ai_disabled 或 cancel_unsupported(单机形态)"},
+			},
+		},
+	}
 	paths["/api/v1/ai/chat"] = map[string]any{
 		"post": map[string]any{
 			"tags":        []string{"AI"},
