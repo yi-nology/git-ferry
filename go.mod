@@ -19,7 +19,7 @@ require (
 	github.com/oekit/bootstrap v0.9.2
 	github.com/oekit/concurrency v0.52.0
 	github.com/oekit/core v0.23.1
-	github.com/oekit/hertz v0.19.3
+	github.com/oekit/hertz v0.20.0
 	github.com/oekit/hertz/render v0.1.3
 	github.com/oekit/logx v0.16.0
 	github.com/oekit/metrics v0.5.0
@@ -30,8 +30,8 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yi-nology/git-ferry-core v0.85.0
-	github.com/yi-nology/go-git-platform v1.18.0
+	github.com/yi-nology/git-ferry-core v0.85.1
+	github.com/yi-nology/go-git-platform v1.18.1
 	github.com/yi-nology/goagent-kernel v0.101.0
 	github.com/yi-nology/goagent-runtime v0.21.3
 	golang.org/x/time v0.16.0
@@ -74,7 +74,7 @@ require (
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/go-openapi/core/json v0.0.5 // indirect
 	github.com/go-openapi/errors v0.22.9 // indirect
-	github.com/go-openapi/go-yaml v0.0.7 // indirect
+	github.com/go-openapi/go-yaml v0.0.8 // indirect
 	github.com/go-openapi/jsonpointer v1.0.4 // indirect
 	github.com/go-openapi/strfmt v0.28.1 // indirect
 	github.com/go-openapi/swag v0.31.0 // indirect
@@ -90,7 +90,7 @@ require (
 	github.com/go-openapi/swag/typeutils v0.31.0 // indirect
 	github.com/go-openapi/swag/yamlutils v0.31.0 // indirect
 	github.com/go-sql-driver/mysql v1.11.0 // indirect
-	github.com/go-viper/mapstructure/v2 v2.5.0 // indirect
+	github.com/go-viper/mapstructure/v2 v2.6.0 // indirect
 	github.com/golang-jwt/jwt/v5 v5.4.0 // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
 	github.com/google/go-github/v93 v93.0.0 // indirect
@@ -155,7 +155,7 @@ require (
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	github.com/yargevad/filepathx v1.0.0 // indirect
 	github.com/yi-nology/go-gitcode v0.18.0 // indirect
-	github.com/yi-nology/go-gongfeng v0.7.2 // indirect
+	github.com/yi-nology/go-gongfeng v0.7.3 // indirect
 	gitlab.com/gitlab-org/api/client-go/v3 v3.70.0 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
@@ -174,7 +174,7 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect
-	google.golang.org/genproto v0.0.0-20261208174415-ec42e8b014cb // indirect
+	google.golang.org/genproto v0.0.0-20261214173527-5f09e1c32006 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gorm.io/driver/mysql v1.6.0 // indirect

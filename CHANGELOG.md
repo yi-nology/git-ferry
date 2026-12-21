@@ -2,6 +2,24 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.37.1] - 2026-12-21
+
+### Fixed
+
+- **修复 v3.37.0 CI lint 失败**：MCP `createMigrationCampaign` 的值类型入参按项目惯例标注
+  `//nolint:gocritic`（工具注册表反射生成 schema 需要值签名）；删除测试中未使用的
+  `runConfirmedMigrationTool` helper。
+
+### Changed
+
+- **三方依赖全量升级到最新兼容版**：`github.com/oekit/hertz` v0.19.3 → v0.20.0、
+  `github.com/yi-nology/go-gongfeng` v0.7.2 → v0.7.3、`github.com/go-openapi/go-yaml`
+  v0.0.7 → v0.0.8、`github.com/go-viper/mapstructure/v2` v2.5.0 → v2.6.0、
+  `google.golang.org/genproto` 更新；壳层配套 `git-ferry-core v0.85.1` 与
+  `go-git-platform v1.18.1`（发版链路 SDK → core → shell）；前端 `package-lock.json`
+  在现有 semver 范围内升级到最新兼容版。
+- **部署清单**：`deploy/k8s/gitferry.yaml` 镜像钉 `ghcr.io/yi-nology/git-ferry:3.37.1`。
+
 ## [v3.37.0] - 2026-12-21
 
 ### Added
