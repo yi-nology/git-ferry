@@ -1,0 +1,152 @@
+// 仓库搬迁双写 M1 IDL:DTO 仅用于 OpenAPI 契约(handler 走 custom router 手写绑定,
+// 与 projects 同模式)。路径必须与 biz/router/custom.go 注册一致(contract gate 双向校验)。
+
+struct MigrationCampaignInfo {
+    1: i64 id (api.json="id")
+    2: i64 projectId (api.json="project_id")
+    3: string key (api.json="key")
+    4: string name (api.json="name")
+    5: string description (api.json="description")
+    6: i64 sourcePlatformId (api.json="source_platform_id")
+    7: i64 targetPlatformId (api.json="target_platform_id")
+    8: string phase (api.json="phase")
+    9: string policy (api.json="policy")
+    10: string createdAt (api.json="created_at")
+}
+
+struct ListMigrationsReq {
+    1: optional i64 projectId (api.query="project_id")
+    2: optional i32 offset (api.query="offset")
+    3: optional i32 limit (api.query="limit")
+}
+
+struct ListMigrationsResp {
+    1: list<MigrationCampaignInfo> list (api.json="list")
+    2: i64 total (api.json="total")
+}
+
+struct GetMigrationReq {
+    1: i64 id (api.query="id")
+}
+
+struct GetMigrationResp {
+    1: MigrationCampaignInfo campaign (api.json="campaign")
+}
+
+struct CreateMigrationReq {
+    1: optional i64 projectId (api.json="project_id")
+    2: string name (api.json="name")
+    3: string description (api.json="description")
+    4: i64 sourcePlatformId (api.json="source_platform_id")
+    5: i64 targetPlatformId (api.json="target_platform_id")
+    6: list<string> metadataTypes (api.json="metadata_types")
+    7: string seedStrategy (api.json="seed_strategy")
+    8: string callbackUrl (api.json="callback_url")
+}
+
+struct CreateMigrationResp {
+    1: MigrationCampaignInfo campaign (api.json="campaign")
+}
+
+struct UpdateMigrationReq {
+    1: i64 id (api.json="id")
+    2: string name (api.json="name")
+    3: string description (api.json="description")
+}
+
+struct UpdateMigrationResp {
+    1: MigrationCampaignInfo campaign (api.json="campaign")
+}
+
+struct AddMigrationRepoReq {
+    1: i64 campaignId (api.json="campaign_id")
+    2: string sourceRepoKey (api.json="source_repo_key")
+    3: string targetOwner (api.json="target_owner")
+    4: string targetName (api.json="target_name")
+}
+
+struct AddMigrationRepoResp {
+    1: i64 id (api.json="id")
+    2: string state (api.json="state")
+    3: string targetRepoKey (api.json="target_repo_key")
+}
+
+struct PrepareMigrationReq {
+    1: i64 campaignId (api.json="campaign_id")
+}
+
+struct PrepareMigrationResp {
+    1: bool passed (api.json="passed")
+}
+
+struct VerifyMigrationReq {
+    1: i64 campaignId (api.json="campaign_id")
+}
+
+struct VerifyMigrationResp {
+    1: bool passed (api.json="passed")
+}
+
+struct CutoverMigrationReq {
+    1: i64 campaignId (api.json="campaign_id")
+}
+
+struct CutoverMigrationResp {
+    1: bool completed (api.json="completed")
+}
+
+struct RollbackMigrationReq {
+    1: i64 campaignId (api.json="campaign_id")
+    2: string reason (api.json="reason")
+}
+
+struct RollbackMigrationResp {
+    1: bool success (api.json="success")
+}
+
+struct ListMigrationRunsReq {
+    1: i64 campaignId (api.query="campaign_id")
+    2: optional i64 repoId (api.query="repo_id")
+    3: optional i32 offset (api.query="offset")
+    4: optional i32 limit (api.query="limit")
+}
+
+struct MigrationRunInfo {
+    1: i64 id (api.json="id")
+    2: i64 campaignId (api.json="campaign_id")
+    3: i64 repoId (api.json="repo_id")
+    4: string kind (api.json="kind")
+    5: string trigger (api.json="trigger")
+    6: string status (api.json="status")
+    7: string summary (api.json="summary")
+    8: string error (api.json="error")
+    9: i64 durationMs (api.json="duration_ms")
+    10: string createdAt (api.json="created_at")
+}
+
+struct ListMigrationRunsResp {
+    1: list<MigrationRunInfo> list (api.json="list")
+    2: i64 total (api.json="total")
+}
+
+struct GetMigrationParityReq {
+    1: i64 repoId (api.query="repo_id")
+}
+
+struct GetMigrationParityResp {
+    1: bool passed (api.json="passed")
+}
+
+service MigrationService {
+    ListMigrationsResp ListMigrations(1: ListMigrationsReq req) (api.get="/api/v1/migrations")
+    GetMigrationResp GetMigration(1: GetMigrationReq req) (api.get="/api/v1/migration")
+    CreateMigrationResp CreateMigration(1: CreateMigrationReq req) (api.post="/api/v1/migration/create")
+    UpdateMigrationResp UpdateMigration(1: UpdateMigrationReq req) (api.post="/api/v1/migration/update")
+    AddMigrationRepoResp AddMigrationRepo(1: AddMigrationRepoReq req) (api.post="/api/v1/migration/repo/add")
+    PrepareMigrationResp PrepareMigration(1: PrepareMigrationReq req) (api.post="/api/v1/migration/prepare")
+    VerifyMigrationResp VerifyMigration(1: VerifyMigrationReq req) (api.post="/api/v1/migration/verify")
+    CutoverMigrationResp CutoverMigration(1: CutoverMigrationReq req) (api.post="/api/v1/migration/cutover")
+    RollbackMigrationResp RollbackMigration(1: RollbackMigrationReq req) (api.post="/api/v1/migration/rollback")
+    ListMigrationRunsResp ListMigrationRuns(1: ListMigrationRunsReq req) (api.get="/api/v1/migration/runs")
+    GetMigrationParityResp GetMigrationParity(1: GetMigrationParityReq req) (api.get="/api/v1/migration/parity")
+}

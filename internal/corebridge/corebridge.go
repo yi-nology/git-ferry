@@ -272,3 +272,11 @@ type (
 	BulkMirrorResult       = coreservice.BulkMirrorResult
 	BulkMirrorItem         = coreservice.BulkMirrorItem
 )
+
+// ===== 仓库搬迁双写 M1（core migration 模型） =====
+
+type (
+	MigrationCampaign = model.MigrationCampaign
+	MigrationRepo     = model.MigrationRepo
+	MigrationPolicy   = model.MigrationPolicy
+)

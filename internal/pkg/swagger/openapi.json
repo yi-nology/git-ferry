@@ -306,6 +306,39 @@
         },
         "type": "object"
       },
+      "AddMigrationRepoReq": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_repo_key": {
+            "type": "string"
+          },
+          "target_name": {
+            "type": "string"
+          },
+          "target_owner": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AddMigrationRepoResp": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "target_repo_key": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ApplyTemplateReq": {
         "properties": {
           "dry_run": {
@@ -989,6 +1022,49 @@
         },
         "type": "object"
       },
+      "CreateMigrationReq": {
+        "properties": {
+          "callback_url": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "metadata_types": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "seed_strategy": {
+            "type": "string"
+          },
+          "source_platform_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "target_platform_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CreateMigrationResp": {
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/MigrationCampaignInfo"
+          }
+        },
+        "type": "object"
+      },
       "CreateMirrorChannelReq": {
         "properties": {
           "mode": {
@@ -1186,6 +1262,23 @@
         "properties": {
           "task": {
             "$ref": "#/components/schemas/SyncTaskInfo"
+          }
+        },
+        "type": "object"
+      },
+      "CutoverMigrationReq": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CutoverMigrationResp": {
+        "properties": {
+          "completed": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -1471,6 +1564,40 @@
         "properties": {
           "comment": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GetMigrationParityReq": {
+        "properties": {
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "GetMigrationParityResp": {
+        "properties": {
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "GetMigrationReq": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "GetMigrationResp": {
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/MigrationCampaignInfo"
           }
         },
         "type": "object"
@@ -2741,6 +2868,74 @@
         },
         "type": "object"
       },
+      "ListMigrationRunsReq": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "limit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "offset": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ListMigrationRunsResp": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationRunInfo"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ListMigrationsReq": {
+        "properties": {
+          "limit": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "offset": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "project_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ListMigrationsResp": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationCampaignInfo"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ListOperationLogsReq": {
         "properties": {
           "action": {
@@ -3096,6 +3291,84 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "MigrationCampaignInfo": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "policy": {
+            "type": "string"
+          },
+          "project_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_platform_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "target_platform_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "MigrationRunInfo": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "duration_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -3881,6 +4154,23 @@
         },
         "type": "object"
       },
+      "PrepareMigrationReq": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PrepareMigrationResp": {
+        "properties": {
+          "passed": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "PreviewSyncReq": {
         "properties": {
           "source_branch": {
@@ -4320,6 +4610,26 @@
         },
         "type": "object"
       },
+      "RollbackMigrationReq": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RollbackMigrationResp": {
+        "properties": {
+          "success": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "RunDRDrillReq": {
         "properties": {
           "all": {
@@ -4688,6 +4998,29 @@
         },
         "type": "object"
       },
+      "UpdateMigrationReq": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateMigrationResp": {
+        "properties": {
+          "campaign": {
+            "$ref": "#/components/schemas/MigrationCampaignInfo"
+          }
+        },
+        "type": "object"
+      },
       "UpdateMirrorTargetReq": {
         "properties": {
           "credType": {
@@ -4900,6 +5233,23 @@
         "properties": {
           "name": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "VerifyMigrationReq": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "VerifyMigrationResp": {
+        "properties": {
+          "passed": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -6899,6 +7249,385 @@
         },
         "tags": [
           "OperationLog"
+        ]
+      }
+    },
+    "/api/v1/migration": {
+      "get": {
+        "operationId": "GetMigration",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMigrationResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/create": {
+      "post": {
+        "operationId": "CreateMigration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMigrationReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateMigrationResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/cutover": {
+      "post": {
+        "operationId": "CutoverMigration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CutoverMigrationReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CutoverMigrationResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/parity": {
+      "get": {
+        "operationId": "GetMigrationParity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "repo_id",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetMigrationParityResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/prepare": {
+      "post": {
+        "operationId": "PrepareMigration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareMigrationReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrepareMigrationResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/repo/add": {
+      "post": {
+        "operationId": "AddMigrationRepo",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMigrationRepoReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddMigrationRepoResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/rollback": {
+      "post": {
+        "operationId": "RollbackMigration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackMigrationReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RollbackMigrationResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/runs": {
+      "get": {
+        "operationId": "ListMigrationRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "repo_id",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMigrationRunsResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/update": {
+      "post": {
+        "operationId": "UpdateMigration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMigrationReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateMigrationResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/verify": {
+      "post": {
+        "operationId": "VerifyMigration",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyMigrationReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyMigrationResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migrations": {
+      "get": {
+        "operationId": "ListMigrations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMigrationsResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
         ]
       }
     },

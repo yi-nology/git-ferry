@@ -77,6 +77,21 @@ func CustomizedRegister(r *server.Hertz) {
 	projectsAPI.POST("/:id/grants/:grantId/delete", git_sync.DeleteProjectGrant)
 	projectsAPI.POST("/:id/move", git_sync.MoveProjectResource)
 
+	// ===== 仓库搬迁双写 M1：活动/仓库对/阶段动作 =====
+	migrationAPI := r.Group("/api/v1",
+		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
+	migrationAPI.GET("/migrations", git_sync.ListMigrations)
+	migrationAPI.GET("/migration", git_sync.GetMigration)
+	migrationAPI.POST("/migration/create", git_sync.WriteGuard(), git_sync.CreateMigration)
+	migrationAPI.POST("/migration/update", git_sync.WriteGuard(), git_sync.UpdateMigration)
+	migrationAPI.POST("/migration/repo/add", git_sync.WriteGuard(), git_sync.AddMigrationRepo)
+	migrationAPI.POST("/migration/prepare", git_sync.WriteGuard(), git_sync.PrepareMigration)
+	migrationAPI.POST("/migration/verify", git_sync.WriteGuard(), git_sync.VerifyMigration)
+	migrationAPI.POST("/migration/cutover", git_sync.WriteGuard(), git_sync.CutoverMigration)
+	migrationAPI.POST("/migration/rollback", git_sync.WriteGuard(), git_sync.RollbackMigration)
+	migrationAPI.GET("/migration/runs", git_sync.ListMigrationRuns)
+	migrationAPI.GET("/migration/parity", git_sync.GetMigrationParity)
+
 	groupsAPI := r.Group("/api/v1/groups",
 		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())
 	groupsAPI.GET("", git_sync.ListGroups)
