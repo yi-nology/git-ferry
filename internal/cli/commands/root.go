@@ -41,6 +41,7 @@ func NewRootCmd() *cobra.Command {
 		newTaskCmd(),
 		newHistoryCmd(),
 		newHistsyncCmd(),
+		newMigrationCmd(),
 		newOpsCmd(),
 		newPlatformCmd(),
 		newWebhookCmd(),

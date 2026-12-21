@@ -24,6 +24,7 @@ cp -r skills/gitferry-* ~/.claude/skills/   # 路径按你的 Agent 调整
 | `gitferry-history` | 执行历史、失败诊断、重试 |
 | `gitferry-ops` | 运维中心：健康评分、资产盘点、RPO、漂移、审计 |
 | `gitferry-histsync` | 历史同步（双仓内容差异发布）：计划、冲突裁决、移植、推送、审计链 |
+| `gitferry-migration` | 仓库搬迁双写（GitLab 跨实例迁移）：活动、仓库对、prepare 种子、一致性校验/豁免、cutover/rollback |
 | `gitferry-workflow` | 复合工作流：失败排查、灾备演练、平台接入 |
 
 ## 快速验证
@@ -40,3 +41,4 @@ gitferry ops +overview --format json
 - Token / API Key 只走环境变量或配置文件，永不写入输出
 - Skills 与服务端 AI 工具（`internal/agent/tools/`）语义对齐；改一侧时同步另一侧
 - 历史同步用 `histsync` 命令组（`history` 已被「同步执行历史」占用）
+- 仓库搬迁用 `migration` 命令组（跨 GitLab 实例整仓搬迁，与 `histsync` 双树内容同步语义不同）
