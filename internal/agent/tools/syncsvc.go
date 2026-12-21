@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"github.com/oekit/pkg/errors"
 
+	coremigration "github.com/yi-nology/git-ferry-core/migration"
 	coremodel "github.com/yi-nology/git-ferry-core/model"
 	"github.com/yi-nology/git-ferry/internal/corebridge"
 	sdkmodel "github.com/yi-nology/go-git-platform/model"
@@ -70,6 +71,22 @@ type SyncService interface {
 	RunDRDrill(ctx context.Context, name string) (*corebridge.DrillReport, error)
 	BatchDRDrill(ctx context.Context, names []string, max int) ([]*corebridge.DrillReport, map[string]any, error)
 	BackupDir() string
+
+	// 仓库搬迁双写(migration):活动/仓库对/阶段动作/一致性/豁免。
+	ListMigrationCampaigns(ctx context.Context, projectID uint, offset, limit int) ([]*corebridge.MigrationCampaign, int64, error)
+	GetMigrationCampaign(ctx context.Context, id uint) (*corebridge.MigrationCampaign, error)
+	CreateMigrationCampaign(ctx context.Context, req *coremodel.CreateMigrationCampaignRequest) (*corebridge.MigrationCampaign, error)
+	AddMigrationRepo(ctx context.Context, campaignID uint, req *coremodel.AddMigrationRepoRequest) (*corebridge.MigrationRepo, error)
+	ListMigrationRepos(ctx context.Context, campaignID uint) ([]*corebridge.MigrationRepo, error)
+	GetMigrationRepo(ctx context.Context, repoID uint) (*corebridge.MigrationRepo, error)
+	ListMigrationRuns(ctx context.Context, campaignID, repoID uint, offset, limit int) ([]*coremodel.MigrationRun, int64, error)
+	PrepareMigration(ctx context.Context, campaignID uint) (*coremigration.PrepareReport, error)
+	VerifyMigration(ctx context.Context, campaignID uint) (*coremigration.ParityReport, error)
+	CutoverMigration(ctx context.Context, campaignID uint) (*coremigration.CutoverReport, error)
+	RollbackMigration(ctx context.Context, campaignID uint, reason string) error
+	GetMigrationParity(ctx context.Context, repoID uint) (*coremigration.ParityReport, error)
+	ListMigrationWaivers(ctx context.Context, repoID uint) ([]*corebridge.MigrationWaiver, error)
+	AddMigrationWaiver(ctx context.Context, repoID uint, category, key, reason, waivedBy string) (*corebridge.MigrationWaiver, error)
 }
 
 // 编译期断言:corebridge.Service 必须满足 SyncService,签名漂移立即暴露。

@@ -127,6 +127,31 @@ func (r *Registry) registerAll() {
 		"切换**本会话**的工具权限模式:default|readonly|audit(治理操作,需用户确认;只有 admin 能拨)", r.setModeIn)))
 	r.add(must(utils.InferTool("deep_analyze", "深度分析失败根因(一次完成健康/失败/playbook 汇总)", r.deepAnalyze)))
 	r.addDanger(must(utils.InferTool("rebuild_task", "清空任务工作目录并全量重建(危险,需确认)", r.rebuildIn)))
+
+	// 仓库搬迁双写(migration):只读查询面直接执行;写/危险动作走 addDanger + dangerGuardProject
+	// (角色闸门 + 项目写作用域 + 用户确认),与 histsync 口径一致。
+	r.add(must(utils.InferTool("migration_list",
+		"列出仓库搬迁活动(可按项目过滤,分页)", r.listMigrationCampaigns)))
+	r.add(must(utils.InferTool("migration_get",
+		"查看搬迁活动详情(仓库对、最近运行记录与一致性摘要)", r.getMigrationCampaign)))
+	r.add(must(utils.InferTool("migration_parity",
+		"查看搬迁仓库对最近一次一致性(Parity)报告", r.getMigrationParity)))
+	r.add(must(utils.InferTool("migration_waiver_list",
+		"列出搬迁仓库对的一致性豁免项", r.listMigrationWaivers)))
+	r.addDanger(must(utils.InferTool("migration_create",
+		"创建仓库搬迁活动(写操作,需用户确认;仅支持跨 GitLab 实例)", r.createMigrationCampaign)))
+	r.addDanger(must(utils.InferTool("migration_add_repo",
+		"向搬迁活动添加仓库对(写操作,需用户确认)", r.addMigrationRepo)))
+	r.addDanger(must(utils.InferTool("migration_prepare",
+		"执行搬迁 prepare:预检+建目标仓+Git/元数据种子+webhook 接线(写操作,同步长耗时,需用户确认)", r.prepareMigration)))
+	r.addDanger(must(utils.InferTool("migration_verify",
+		"执行搬迁一致性校验并更新阶段与报告(写操作,需用户确认)", r.verifyMigration)))
+	r.addDanger(must(utils.InferTool("migration_cutover",
+		"执行搬迁 cutover:冻结源仓、最终追平并启用目标仓(危险操作,需用户确认)", r.cutoverMigration)))
+	r.addDanger(must(utils.InferTool("migration_rollback",
+		"中止搬迁活动:解冻源仓并清理接线(写操作,需用户确认)", r.rollbackMigration)))
+	r.addDanger(must(utils.InferTool("migration_waiver_add",
+		"为搬迁仓库对登记一致性豁免(写操作,需用户确认;mapping/iid/refs 不可豁免)", r.addMigrationWaiver)))
 }
 
 // add 注册一个普通(只读)工具。

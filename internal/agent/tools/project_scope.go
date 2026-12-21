@@ -85,3 +85,21 @@ func (r *Registry) historyTargetProjectID(ctx context.Context, targetID uint) (u
 	}
 	return r.historyChannelProjectID(ctx, t.ChannelID)
 }
+
+// migrationCampaignProjectID 取搬迁活动的项目归属（查不到按默认项目）。
+func (r *Registry) migrationCampaignProjectID(ctx context.Context, campaignID uint) (uint, error) {
+	c, err := r.svc.GetMigrationCampaign(ctx, campaignID)
+	if err != nil || c == nil {
+		return normalizeProjectID(0), nil
+	}
+	return normalizeProjectID(c.ProjectID), nil
+}
+
+// migrationRepoProjectID 取搬迁仓库对所属活动的项目归属（查不到按默认项目）。
+func (r *Registry) migrationRepoProjectID(ctx context.Context, repoID uint) (uint, error) {
+	mr, err := r.svc.GetMigrationRepo(ctx, repoID)
+	if err != nil || mr == nil {
+		return normalizeProjectID(0), nil
+	}
+	return r.migrationCampaignProjectID(ctx, mr.CampaignID)
+}

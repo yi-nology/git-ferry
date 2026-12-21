@@ -55,10 +55,11 @@ func (f *fakeScope) LastConfirm() (string, string, string) {
 
 func TestRegistry_AllToolsRegistered(t *testing.T) {
 	reg := NewRegistry(toolstest.NewMock())
-	// 43 个工具:只读查询 + 概览/治理/记忆 + 危险(含 run_dr_drill) + plan/diagnose + ops_todo
+	// 54 个工具:只读查询 + 概览/治理/记忆 + 危险(含 run_dr_drill) + plan/diagnose + ops_todo
 	// + 元数据快照 + 历史同步十件套(通道列表/计划/解法/执行记录/链校验/预检/裁决列表/写裁决/一次同步/凭据轮换)
 	// + 委派外部 coding agent(ai_code_delegate,危险)
-	assert.Len(t, reg.Names(), 43)
+	// + 仓库搬迁十一件套(活动列表/详情/一致性/豁免列表 + 创建/加仓库对/prepare/verify/cutover/rollback/豁免登记)
+	assert.Len(t, reg.Names(), 54)
 	for _, name := range []string{
 		"list_repos", "get_repo", "list_branches", "list_tasks", "get_task",
 		"list_sync_history", "get_run_detail", "list_platforms", "list_webhook_rules",
@@ -69,6 +70,9 @@ func TestRegistry_AllToolsRegistered(t *testing.T) {
 		"list_histsync_runs", "verify_histsync_channel_audit",
 		"list_histsync_overrides", "set_histsync_override", "preview_histsync_channel",
 		"sync_histsync_channel", "rotate_history_target_credential",
+		"migration_list", "migration_get", "migration_create", "migration_add_repo",
+		"migration_prepare", "migration_verify", "migration_cutover", "migration_rollback",
+		"migration_parity", "migration_waiver_add", "migration_waiver_list",
 	} {
 		assert.NotNil(t, reg.ByName(name), "缺少工具 %s", name)
 	}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"sync"
 
+	coremigration "github.com/yi-nology/git-ferry-core/migration"
 	coremodel "github.com/yi-nology/git-ferry-core/model"
 	"github.com/yi-nology/git-ferry/internal/corebridge"
 	sdkmodel "github.com/yi-nology/go-git-platform/model"
@@ -64,6 +65,50 @@ type Mock struct {
 	lastRunTaskKey string
 
 	LastFilter *corebridge.RepoFilter
+
+	// ===== 仓库搬迁双写(migration) =====
+	MigrationCampaigns   []*corebridge.MigrationCampaign
+	MigrationCampaignErr error
+	MigrationRepos       []*corebridge.MigrationRepo
+	MigrationRepoErr     error
+	MigrationRuns        []*coremodel.MigrationRun
+	MigrationRunsTotal   int64
+	MigrationParity      *coremigration.ParityReport
+	MigrationParityErr   error
+	MigrationWaivers     []*corebridge.MigrationWaiver
+	MigrationWaiverErr   error
+
+	MigrationPrepareReport *coremigration.PrepareReport
+	MigrationPrepareErr    error
+	MigrationVerifyReport  *coremigration.ParityReport
+	MigrationVerifyErr     error
+	MigrationCutoverReport *coremigration.CutoverReport
+	MigrationCutoverErr    error
+	MigrationRollbackErr   error
+
+	// 调用记录(测试断言用)。
+	MigrationListProjectID    uint
+	MigrationListOffset       int
+	MigrationListLimit        int
+	MigrationCreateReq        *coremodel.CreateMigrationCampaignRequest
+	MigrationAddRepoReq       *coremodel.AddMigrationRepoRequest
+	MigrationAddRepoCampaign  uint
+	MigrationPrepareCalled    bool
+	MigrationPrepareCampaign  uint
+	MigrationVerifyCalled     bool
+	MigrationVerifyCampaign   uint
+	MigrationCutoverCalled    bool
+	MigrationCutoverCampaign  uint
+	MigrationRollbackCalled   bool
+	MigrationRollbackCampaign uint
+	MigrationRollbackReason   string
+	MigrationParityRepoID     uint
+	MigrationWaiverCalled     bool
+	MigrationWaiverRepoID     uint
+	MigrationWaiverCategory   string
+	MigrationWaiverKey        string
+	MigrationWaiverReason     string
+	MigrationWaiverWaivedBy   string
 }
 
 func NewMock() *Mock {
@@ -315,4 +360,237 @@ func (m *Mock) HistorySync(_ context.Context, _ corebridge.HistorySyncOptions) (
 // RotateHistoryTargetCredential 返回假的凭据轮换结果。
 func (m *Mock) RotateHistoryTargetCredential(_ context.Context, _ uint, in corebridge.HistoryCredentialInput) (*corebridge.HistoryTargetDTO, error) {
 	return &corebridge.HistoryTargetDTO{CredType: in.CredType, HasCredential: in.Credential != ""}, nil
+}
+
+// ===== 仓库搬迁双写(migration) =====
+
+func (m *Mock) ListMigrationCampaigns(_ context.Context, projectID uint, offset, limit int) ([]*corebridge.MigrationCampaign, int64, error) {
+	m.MigrationListProjectID = projectID
+	m.MigrationListOffset = offset
+	m.MigrationListLimit = limit
+	if m.MigrationCampaignErr != nil {
+		return nil, 0, m.MigrationCampaignErr
+	}
+	out := make([]*corebridge.MigrationCampaign, 0, len(m.MigrationCampaigns))
+	for _, c := range m.MigrationCampaigns {
+		if c == nil {
+			continue
+		}
+		if projectID > 0 && c.ProjectID != projectID {
+			continue
+		}
+		out = append(out, c)
+	}
+	total := int64(len(out))
+	if offset > len(out) {
+		offset = len(out)
+	}
+	end := len(out)
+	if limit > 0 && offset+limit < end {
+		end = offset + limit
+	}
+	return out[offset:end], total, nil
+}
+
+func (m *Mock) GetMigrationCampaign(_ context.Context, id uint) (*corebridge.MigrationCampaign, error) {
+	if m.MigrationCampaignErr != nil {
+		return nil, m.MigrationCampaignErr
+	}
+	for _, c := range m.MigrationCampaigns {
+		if c != nil && c.ID == id {
+			return c, nil
+		}
+	}
+	return nil, corebridge.ErrNotFound
+}
+
+func (m *Mock) CreateMigrationCampaign(_ context.Context, req *coremodel.CreateMigrationCampaignRequest) (*corebridge.MigrationCampaign, error) {
+	if req == nil {
+		req = &coremodel.CreateMigrationCampaignRequest{}
+	}
+	cp := *req
+	m.MigrationCreateReq = &cp
+	if m.MigrationCampaignErr != nil {
+		return nil, m.MigrationCampaignErr
+	}
+	return &corebridge.MigrationCampaign{
+		ID:               1,
+		ProjectID:        cp.ProjectID,
+		Key:              "mig-test",
+		Name:             cp.Name,
+		Description:      cp.Description,
+		SourcePlatformID: cp.SourcePlatformID,
+		TargetPlatformID: cp.TargetPlatformID,
+		Phase:            coremodel.MigrationPhasePrepare,
+	}, nil
+}
+
+func (m *Mock) AddMigrationRepo(_ context.Context, campaignID uint, req *coremodel.AddMigrationRepoRequest) (*corebridge.MigrationRepo, error) {
+	if req == nil {
+		req = &coremodel.AddMigrationRepoRequest{}
+	}
+	cp := *req
+	m.MigrationAddRepoReq = &cp
+	m.MigrationAddRepoCampaign = campaignID
+	if m.MigrationRepoErr != nil {
+		return nil, m.MigrationRepoErr
+	}
+	return &corebridge.MigrationRepo{
+		ID:            1,
+		CampaignID:    campaignID,
+		SourceRepoKey: cp.SourceRepoKey,
+		TargetOwner:   cp.TargetOwner,
+		TargetName:    cp.TargetName,
+		TargetRepoKey: cp.TargetOwner + "/" + cp.TargetName,
+		State:         coremodel.MigrationRepoStatePending,
+	}, nil
+}
+
+func (m *Mock) ListMigrationRepos(_ context.Context, campaignID uint) ([]*corebridge.MigrationRepo, error) {
+	if m.MigrationRepoErr != nil {
+		return nil, m.MigrationRepoErr
+	}
+	out := []*corebridge.MigrationRepo{}
+	for _, mr := range m.MigrationRepos {
+		if mr != nil && mr.CampaignID == campaignID {
+			out = append(out, mr)
+		}
+	}
+	return out, nil
+}
+
+func (m *Mock) GetMigrationRepo(_ context.Context, repoID uint) (*corebridge.MigrationRepo, error) {
+	if m.MigrationRepoErr != nil {
+		return nil, m.MigrationRepoErr
+	}
+	for _, mr := range m.MigrationRepos {
+		if mr != nil && mr.ID == repoID {
+			return mr, nil
+		}
+	}
+	return nil, corebridge.ErrNotFound
+}
+
+func (m *Mock) ListMigrationRuns(_ context.Context, campaignID, repoID uint, offset, limit int) ([]*coremodel.MigrationRun, int64, error) {
+	out := []*coremodel.MigrationRun{}
+	for _, r := range m.MigrationRuns {
+		if r == nil {
+			continue
+		}
+		if campaignID != 0 && r.CampaignID != campaignID {
+			continue
+		}
+		if repoID != 0 && r.RepoID != repoID {
+			continue
+		}
+		out = append(out, r)
+	}
+	total := m.MigrationRunsTotal
+	if total == 0 {
+		total = int64(len(out))
+	}
+	if offset > len(out) {
+		offset = len(out)
+	}
+	end := len(out)
+	if limit > 0 && offset+limit < end {
+		end = offset + limit
+	}
+	return out[offset:end], total, nil
+}
+
+func (m *Mock) PrepareMigration(_ context.Context, campaignID uint) (*coremigration.PrepareReport, error) {
+	m.MigrationPrepareCalled = true
+	m.MigrationPrepareCampaign = campaignID
+	if m.MigrationPrepareErr != nil {
+		return nil, m.MigrationPrepareErr
+	}
+	if m.MigrationPrepareReport != nil {
+		return m.MigrationPrepareReport, nil
+	}
+	return &coremigration.PrepareReport{CampaignID: campaignID, Passed: true}, nil
+}
+
+func (m *Mock) VerifyMigration(_ context.Context, campaignID uint) (*coremigration.ParityReport, error) {
+	m.MigrationVerifyCalled = true
+	m.MigrationVerifyCampaign = campaignID
+	if m.MigrationVerifyErr != nil {
+		return nil, m.MigrationVerifyErr
+	}
+	if m.MigrationVerifyReport != nil {
+		return m.MigrationVerifyReport, nil
+	}
+	return &coremigration.ParityReport{Passed: true}, nil
+}
+
+func (m *Mock) CutoverMigration(_ context.Context, campaignID uint) (*coremigration.CutoverReport, error) {
+	m.MigrationCutoverCalled = true
+	m.MigrationCutoverCampaign = campaignID
+	if m.MigrationCutoverErr != nil {
+		return nil, m.MigrationCutoverErr
+	}
+	if m.MigrationCutoverReport != nil {
+		return m.MigrationCutoverReport, nil
+	}
+	return &coremigration.CutoverReport{CampaignID: campaignID, Completed: true}, nil
+}
+
+func (m *Mock) RollbackMigration(_ context.Context, campaignID uint, reason string) error {
+	m.MigrationRollbackCalled = true
+	m.MigrationRollbackCampaign = campaignID
+	m.MigrationRollbackReason = reason
+	return m.MigrationRollbackErr
+}
+
+func (m *Mock) GetMigrationParity(_ context.Context, repoID uint) (*coremigration.ParityReport, error) {
+	m.MigrationParityRepoID = repoID
+	if m.MigrationParityErr != nil {
+		return nil, m.MigrationParityErr
+	}
+	if m.MigrationParity != nil {
+		return m.MigrationParity, nil
+	}
+	for _, mr := range m.MigrationRepos {
+		if mr != nil && mr.ID == repoID {
+			return &coremigration.ParityReport{Passed: true}, nil
+		}
+	}
+	return nil, corebridge.ErrNotFound
+}
+
+func (m *Mock) ListMigrationWaivers(_ context.Context, repoID uint) ([]*corebridge.MigrationWaiver, error) {
+	if m.MigrationWaiverErr != nil {
+		return nil, m.MigrationWaiverErr
+	}
+	out := []*corebridge.MigrationWaiver{}
+	for _, w := range m.MigrationWaivers {
+		if w != nil && w.RepoID == repoID {
+			out = append(out, w)
+		}
+	}
+	return out, nil
+}
+
+func (m *Mock) AddMigrationWaiver(_ context.Context, repoID uint, category, key, reason, waivedBy string) (*corebridge.MigrationWaiver, error) {
+	m.MigrationWaiverCalled = true
+	m.MigrationWaiverRepoID = repoID
+	m.MigrationWaiverCategory = category
+	m.MigrationWaiverKey = key
+	m.MigrationWaiverReason = reason
+	m.MigrationWaiverWaivedBy = waivedBy
+	if m.MigrationWaiverErr != nil {
+		return nil, m.MigrationWaiverErr
+	}
+	w := &corebridge.MigrationWaiver{
+		ID: uint(len(m.MigrationWaivers) + 1), RepoID: repoID,
+		Category: category, Key: key, Reason: reason, WaivedBy: waivedBy,
+	}
+	for _, mr := range m.MigrationRepos {
+		if mr != nil && mr.ID == repoID {
+			w.CampaignID = mr.CampaignID
+			break
+		}
+	}
+	m.MigrationWaivers = append(m.MigrationWaivers, w)
+	return w, nil
 }
