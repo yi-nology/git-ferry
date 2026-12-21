@@ -2,6 +2,15 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.36.0] - 2026-12-21
+
+### Added
+
+- **仓库搬迁双写 M1 API**：`/api/v1/migrations`、`/api/v1/migration`（create/update/
+  repo/add/prepare/verify/cutover/rollback/runs/parity）；项目作用域鉴权（read/write，
+  `ProjectWriteGuard` 路由粗筛 + 项目级 `RequireProject`）与审计留痕（verify 记录
+  passed/blocking 结果）；OpenAPI 契约同步。
+
 ## [v3.35.0] - 2026-12-21
 
 ### Added
