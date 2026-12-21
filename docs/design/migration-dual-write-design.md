@@ -123,7 +123,7 @@ GitLab 跨实例搬迁（例如旧自建 GitLab → 新自建 GitLab）。搬迁
 | `Name` / `Description` | 展示信息 |
 | `SourcePlatformID` / `TargetPlatformID` | 平台凭据引用（preflight 校验两侧均为 GitLab；首期要求不同实例） |
 | `Phase` | `prepare / dual_write / verifying / cutover / completed / rolled_back / failed` |
-| `Policy` | JSON：`metadata_types`、`seed_strategy`、`propagate_deletes`、`sweep_interval_sec`、`force_push_policy`、`allow_waivers`、`member_map`（源用户名 → 目标用户名） |
+| `Policy` | JSON：`metadata_types`、`seed_strategy`、`propagate_deletes`、`sweep_interval_sec`、`force_push_policy`、`allow_waivers`、`member_map`（源用户名 → 目标用户名）、`callback_url`（源仓 webhook 回调地址，prepare 必需） |
 | `CreatedBy` / `StartedAt` / `CompletedAt` | 审计与进度 |
 
 `Policy` 在进入 `dual_write` 后不可修改（仅允许改名称/描述）；要改策略需回退重开新活动，避免执行中语义漂移。
@@ -134,9 +134,11 @@ GitLab 跨实例搬迁（例如旧自建 GitLab → 新自建 GitLab）。搬迁
 |---|---|
 | `ID` / `CampaignID` | 所属活动；`(campaign_id, source_repo_key)` 唯一 |
 | `SourceRepoKey` / `TargetRepoKey` | 两侧 `Repo` 记录 key（目标仓在 prepare 自动创建或校验为空仓后绑定） |
+| `TargetOwner` / `TargetName` | 目标命名空间与仓库路径（添加仓库对时指定，prepare 据此建仓） |
 | `State` | 逐仓状态：`pending / preparing / dual_write / verifying / cutover / completed / rolled_back / failed` |
 | `SyncTaskKey` | 自动创建的 Git 双写任务 key |
 | `WikiSyncTaskKey` | Wiki git 仓同步任务 key（存在 wiki 时） |
+| `SourceWebhookID` | 源仓迁移 webhook 的平台侧 ID（清理时删除） |
 | `SeedStrategyUsed` | 实际使用的种子策略（`api_replay` / `gitlab_native_import`） |
 | `MetadataWatermark` | 各对象类型的增量水位 JSON（最近成功回扫时间/标识） |
 | `Parity` / `ParityCheckedAt` | 最近一次 Parity 报告 JSON 与时间 |
