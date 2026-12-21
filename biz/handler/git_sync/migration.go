@@ -287,16 +287,16 @@ func ListMigrationRuns(ctx context.Context, c *app.RequestContext) {
 
 // GetMigrationParity GET /api/v1/migration/parity?repo_id=
 func GetMigrationParity(ctx context.Context, c *app.RequestContext) {
-	svc, ok := requireSyncService(c)
-	if !ok {
-		return
-	}
 	repoID := migrationQueryUint(c, "repo_id")
 	if repoID == 0 {
 		response.BadRequest(c, "repo_id is required")
 		return
 	}
-	rep, err := svc.GetMigrationParity(ctx, repoID)
+	svc, repo, _, ok := migrationRepoScope(ctx, c, repoID, authz.ActionRead)
+	if !ok {
+		return
+	}
+	rep, err := svc.GetMigrationParity(ctx, repo.ID)
 	if err != nil {
 		response.FromError(c, err)
 		return

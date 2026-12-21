@@ -27,6 +27,7 @@ func migrationOpsEngine(role authz.Role) *hertzserver.Hertz {
 	}
 	h.GET("/api/v1/migration/repos", inject, ListMigrationRepos)
 	h.GET("/api/v1/migration/waivers", inject, ListMigrationWaivers)
+	h.GET("/api/v1/migration/parity", inject, GetMigrationParity)
 	h.POST("/api/v1/migration/waiver", inject, ProjectWriteGuard(), AddMigrationWaiver)
 	h.POST("/api/v1/migration/waiver/delete", inject, ProjectWriteGuard(), DeleteMigrationWaiver)
 	return h
@@ -198,4 +199,21 @@ func TestMigrationWaiverEndpoints_HTTP(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code, "body=%s", w.Body.String())
 	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &listEnv), "body=%s", w.Body.String())
 	require.Equal(t, 0, listEnv.Data.Total)
+}
+
+func TestGetMigrationParity_HTTP(t *testing.T) {
+	_, mr := seedMigrationHTTPFixture(t)
+	readOnly := migrationOpsEngine(authz.RoleReadonly)
+
+	w := ut.PerformRequest(readOnly.Engine, http.MethodGet, "/api/v1/migration/parity", nil)
+	require.Equal(t, http.StatusBadRequest, w.Code, "missing repo_id must 400 body=%s", w.Body.String())
+
+	w = ut.PerformRequest(readOnly.Engine, http.MethodGet, "/api/v1/migration/parity?repo_id=99999999", nil)
+	require.Equal(t, http.StatusNotFound, w.Code, "unknown repo must 404 body=%s", w.Body.String())
+
+	// 仓库对存在但尚未跑过校验:权限链通过后由 core 返回 400(no parity report recorded yet)。
+	w = ut.PerformRequest(readOnly.Engine, http.MethodGet,
+		fmt.Sprintf("/api/v1/migration/parity?repo_id=%d", mr.ID), nil)
+	require.Equal(t, http.StatusBadRequest, w.Code, "body=%s", w.Body.String())
+	require.Contains(t, w.Body.String(), "no parity report recorded yet")
 }
