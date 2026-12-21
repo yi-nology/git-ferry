@@ -437,10 +437,10 @@ github.com/xanzy/ssh-agent v0.3.3 h1:+/15pJfg/RsTxqYcX6fHqOXZwwMP+2VyYWJeWM2qQFM
 github.com/xanzy/ssh-agent v0.3.3/go.mod h1:6dzNDKs0J9rVPHPhaGCukekBHKqfl+L3KghI1Bc68Uw=
 github.com/yargevad/filepathx v1.0.0 h1:SYcT+N3tYGi+NvazubCNlvgIPbzAk7i7y2dwg3I5FYc=
 github.com/yargevad/filepathx v1.0.0/go.mod h1:BprfX/gpYNJHJfc35GjRRpVcwWXS89gGulUIU5tK3tA=
-github.com/yi-nology/git-ferry-core v0.83.0 h1:7ndkIGRK3AWkbDhPDwmiByTU0ArYHI2K3LpneJjEpqg=
-github.com/yi-nology/git-ferry-core v0.83.0/go.mod h1:4mFjlEnKbKG+HzQV2dAenH5ed8RGA+3mrr4AJ98gsq8=
-github.com/yi-nology/go-git-platform v1.15.2 h1:qb6HN/cAtQxddX4cl6fRF2lVN4v4XWEBSEuGxP65Br4=
-github.com/yi-nology/go-git-platform v1.15.2/go.mod h1:opsybKiT4g7FSJuKJ+HQ9S89PgEazNVzaQDc67IN1nU=
+github.com/yi-nology/git-ferry-core v0.84.0 h1:HfGNTCiFVKfgBnL9XGsJUmCWIJZNBfTLeMoG56lIwEw=
+github.com/yi-nology/git-ferry-core v0.84.0/go.mod h1:Wrg+pLfqW+fy38pWzaXDINH4Dgne0qnHsSlMnS2Afcw=
+github.com/yi-nology/go-git-platform v1.17.0 h1:mNIOnoXY1TblYe/+Pc/lm0wH0+UnBFi76ahfmXx/vCY=
+github.com/yi-nology/go-git-platform v1.17.0/go.mod h1:fQfiGdHsvpiGUoLhWfTbuPJzJTUfC9MJk1m7A8rf0F4=
 github.com/yi-nology/go-gitcode v0.18.0 h1:86tWK79L+lGOoyf1AoKhYouqXeb26SPvcKI3T1gfPBs=
 github.com/yi-nology/go-gitcode v0.18.0/go.mod h1:7WUskajsH/fvcIA9wqoQVLeOL+E7pL/8SbBOhDgxFkc=
 github.com/yi-nology/go-gongfeng v0.7.2 h1:t7VeocoSh6FaKAI+6RaCqIqXw/2drNyjP3hj1geGUp8=
