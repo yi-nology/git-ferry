@@ -339,6 +339,32 @@
         },
         "type": "object"
       },
+      "AddMigrationWaiverReq": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AddMigrationWaiverResp": {
+        "properties": {
+          "waiver": {
+            "$ref": "#/components/schemas/MigrationWaiverInfo"
+          }
+        },
+        "type": "object"
+      },
       "ApplyTemplateReq": {
         "properties": {
           "dry_run": {
@@ -1296,6 +1322,29 @@
         "properties": {
           "message": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DeleteMigrationWaiverReq": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "DeleteMigrationWaiverResp": {
+        "properties": {
+          "success": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -2868,6 +2917,30 @@
         },
         "type": "object"
       },
+      "ListMigrationReposReq": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ListMigrationReposResp": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationRepoInfo"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ListMigrationRunsReq": {
         "properties": {
           "campaign_id": {
@@ -2894,6 +2967,30 @@
           "list": {
             "items": {
               "$ref": "#/components/schemas/MigrationRunInfo"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ListMigrationWaiversReq": {
+        "properties": {
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ListMigrationWaiversResp": {
+        "properties": {
+          "list": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationWaiverInfo"
             },
             "type": "array"
           },
@@ -3334,6 +3431,53 @@
         },
         "type": "object"
       },
+      "MigrationRepoInfo": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "last_error": {
+            "type": "string"
+          },
+          "parity_checked_at": {
+            "type": "string"
+          },
+          "source_frozen_at": {
+            "type": "string"
+          },
+          "source_repo_key": {
+            "type": "string"
+          },
+          "source_webhook_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          },
+          "sync_task_key": {
+            "type": "string"
+          },
+          "target_name": {
+            "type": "string"
+          },
+          "target_owner": {
+            "type": "string"
+          },
+          "target_repo_key": {
+            "type": "string"
+          },
+          "target_writable": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "MigrationRunInfo": {
         "properties": {
           "campaign_id": {
@@ -3368,6 +3512,38 @@
             "type": "string"
           },
           "trigger": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MigrationWaiverInfo": {
+        "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "category": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "waived_by": {
             "type": "string"
           }
         },
@@ -7434,6 +7610,37 @@
         ]
       }
     },
+    "/api/v1/migration/repos": {
+      "get": {
+        "operationId": "ListMigrationRepos",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "campaign_id",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMigrationReposResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Repo"
+        ]
+      }
+    },
     "/api/v1/migration/rollback": {
       "post": {
         "operationId": "RollbackMigration",
@@ -7571,6 +7778,97 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VerifyMigrationResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/waiver": {
+      "post": {
+        "operationId": "AddMigrationWaiver",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddMigrationWaiverReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddMigrationWaiverResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/waiver/delete": {
+      "post": {
+        "operationId": "DeleteMigrationWaiver",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteMigrationWaiverReq"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteMigrationWaiverResp"
+                }
+              }
+            },
+            "description": "Success"
+          }
+        },
+        "tags": [
+          "Other"
+        ]
+      }
+    },
+    "/api/v1/migration/waivers": {
+      "get": {
+        "operationId": "ListMigrationWaivers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "repo_id",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListMigrationWaiversResp"
                 }
               }
             },

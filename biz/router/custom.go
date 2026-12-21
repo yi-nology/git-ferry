@@ -91,6 +91,11 @@ func CustomizedRegister(r *server.Hertz) {
 	migrationAPI.POST("/migration/rollback", git_sync.ProjectWriteGuard(), git_sync.RollbackMigration)
 	migrationAPI.GET("/migration/runs", git_sync.ListMigrationRuns)
 	migrationAPI.GET("/migration/parity", git_sync.GetMigrationParity)
+	// M3 运维面：仓库对列表 + 奇偶校验豁免。
+	migrationAPI.GET("/migration/repos", git_sync.ListMigrationRepos)
+	migrationAPI.GET("/migration/waivers", git_sync.ListMigrationWaivers)
+	migrationAPI.POST("/migration/waiver", git_sync.ProjectWriteGuard(), git_sync.AddMigrationWaiver)
+	migrationAPI.POST("/migration/waiver/delete", git_sync.ProjectWriteGuard(), git_sync.DeleteMigrationWaiver)
 
 	groupsAPI := r.Group("/api/v1/groups",
 		requestid.New(), git_sync.NoStore, routergitsync.RequestLogMiddleware(), routergitsync.AuthMiddleware())

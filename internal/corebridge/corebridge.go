@@ -278,5 +278,6 @@ type (
 type (
 	MigrationCampaign = model.MigrationCampaign
 	MigrationRepo     = model.MigrationRepo
+	MigrationWaiver   = model.MigrationWaiver
 	MigrationPolicy   = model.MigrationPolicy
 )

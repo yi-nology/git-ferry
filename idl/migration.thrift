@@ -137,6 +137,72 @@ struct GetMigrationParityResp {
     1: bool passed (api.json="passed")
 }
 
+struct ListMigrationReposReq {
+    1: i64 campaignId (api.query="campaign_id")
+}
+
+struct MigrationRepoInfo {
+    1: i64 id (api.json="id")
+    2: i64 campaignId (api.json="campaign_id")
+    3: string sourceRepoKey (api.json="source_repo_key")
+    4: string targetRepoKey (api.json="target_repo_key")
+    5: string targetOwner (api.json="target_owner")
+    6: string targetName (api.json="target_name")
+    7: string state (api.json="state")
+    8: string syncTaskKey (api.json="sync_task_key")
+    9: i64 sourceWebhookId (api.json="source_webhook_id")
+    10: bool targetWritable (api.json="target_writable")
+    11: string sourceFrozenAt (api.json="source_frozen_at")
+    12: string lastError (api.json="last_error")
+    13: string parityCheckedAt (api.json="parity_checked_at")
+}
+
+struct ListMigrationReposResp {
+    1: list<MigrationRepoInfo> list (api.json="list")
+    2: i64 total (api.json="total")
+}
+
+struct ListMigrationWaiversReq {
+    1: i64 repoId (api.query="repo_id")
+}
+
+struct MigrationWaiverInfo {
+    1: i64 id (api.json="id")
+    2: i64 campaignId (api.json="campaign_id")
+    3: i64 repoId (api.json="repo_id")
+    4: string category (api.json="category")
+    5: string key (api.json="key")
+    6: string reason (api.json="reason")
+    7: string waivedBy (api.json="waived_by")
+    8: string createdAt (api.json="created_at")
+}
+
+struct ListMigrationWaiversResp {
+    1: list<MigrationWaiverInfo> list (api.json="list")
+    2: i64 total (api.json="total")
+}
+
+struct AddMigrationWaiverReq {
+    1: i64 repoId (api.json="repo_id")
+    2: string category (api.json="category")
+    3: string key (api.json="key")
+    4: string reason (api.json="reason")
+}
+
+struct AddMigrationWaiverResp {
+    1: MigrationWaiverInfo waiver (api.json="waiver")
+}
+
+struct DeleteMigrationWaiverReq {
+    1: i64 repoId (api.json="repo_id")
+    2: string category (api.json="category")
+    3: string key (api.json="key")
+}
+
+struct DeleteMigrationWaiverResp {
+    1: bool success (api.json="success")
+}
+
 service MigrationService {
     ListMigrationsResp ListMigrations(1: ListMigrationsReq req) (api.get="/api/v1/migrations")
     GetMigrationResp GetMigration(1: GetMigrationReq req) (api.get="/api/v1/migration")
@@ -149,4 +215,8 @@ service MigrationService {
     RollbackMigrationResp RollbackMigration(1: RollbackMigrationReq req) (api.post="/api/v1/migration/rollback")
     ListMigrationRunsResp ListMigrationRuns(1: ListMigrationRunsReq req) (api.get="/api/v1/migration/runs")
     GetMigrationParityResp GetMigrationParity(1: GetMigrationParityReq req) (api.get="/api/v1/migration/parity")
+    ListMigrationReposResp ListMigrationRepos(1: ListMigrationReposReq req) (api.get="/api/v1/migration/repos")
+    ListMigrationWaiversResp ListMigrationWaivers(1: ListMigrationWaiversReq req) (api.get="/api/v1/migration/waivers")
+    AddMigrationWaiverResp AddMigrationWaiver(1: AddMigrationWaiverReq req) (api.post="/api/v1/migration/waiver")
+    DeleteMigrationWaiverResp DeleteMigrationWaiver(1: DeleteMigrationWaiverReq req) (api.post="/api/v1/migration/waiver/delete")
 }
