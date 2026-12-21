@@ -235,18 +235,6 @@ func adminMigrationCtx(sc *fakeScope) context.Context {
 }
 
 // runConfirmedMigrationTool 走完「首次调用登记确认 → 标记已确认 → 再次调用执行」。
-func runConfirmedMigrationTool(t *testing.T, reg *Registry, ctx context.Context, sc *fakeScope, tool, args string) string {
-	t.Helper()
-	out, err := reg.ByName(tool).InvokableRun(ctx, args)
-	require.NoError(t, err)
-	require.Contains(t, out, "confirmation_required", "%s 首次调用应要求确认: %s", tool, out)
-	require.True(t, sc.pendingSet, "%s 应登记待确认项", tool)
-	sc.MarkConsumed(tool, args)
-	out, err = reg.ByName(tool).InvokableRun(ctx, args)
-	require.NoError(t, err)
-	return out
-}
-
 func TestMigrationCreate_ValidationAndConfirm(t *testing.T) {
 	m := toolstest.NewMock()
 	reg := NewRegistry(m)

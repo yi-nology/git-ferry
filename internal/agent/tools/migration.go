@@ -193,7 +193,7 @@ type migrationCreateInput struct {
 	ProjectID        uint     `json:"project_id,omitempty" jsonschema:"所属项目 ID,可选(默认项目)"`
 }
 
-func (r *Registry) createMigrationCampaign(ctx context.Context, in migrationCreateInput) (string, error) {
+func (r *Registry) createMigrationCampaign(ctx context.Context, in migrationCreateInput) (string, error) { //nolint:gocritic // MCP tool handler uses value input for schema reflection
 	name := strings.TrimSpace(in.Name)
 	if name == "" {
 		return failedJSON("name 必填"), nil
