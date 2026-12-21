@@ -93,6 +93,8 @@ func Register(r *server.Hertz) {
 
 // New 构建带中间件与完整路由的 Hertz 实例。
 // extra 会追加在 recovery/gzip 之后、路由之前。
+//
+//nolint:gocritic // cfg 为只读值语义（80 字节临界，指针化会改签名破调用方），hugeParam 判定在此不适用。
 func New(cfg Config, extra ...app.HandlerFunc) *server.Hertz {
 	maxBody := cfg.MaxBodySize
 	if maxBody <= 0 {

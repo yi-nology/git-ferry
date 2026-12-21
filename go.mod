@@ -17,13 +17,13 @@ require (
 	github.com/oagentkit/guardx v0.34.0
 	github.com/oekit/authx v0.20.0
 	github.com/oekit/bootstrap v0.9.2
-	github.com/oekit/concurrency v0.51.0
+	github.com/oekit/concurrency v0.52.0
 	github.com/oekit/core v0.23.1
 	github.com/oekit/hertz v0.19.3
 	github.com/oekit/hertz/render v0.1.3
-	github.com/oekit/logx v0.15.1
-	github.com/oekit/metrics v0.4.4
-	github.com/oekit/middleware v0.31.0
+	github.com/oekit/logx v0.16.0
+	github.com/oekit/metrics v0.5.0
+	github.com/oekit/middleware v0.32.0
 	github.com/oekit/pkg v0.85.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
@@ -33,7 +33,7 @@ require (
 	github.com/yi-nology/git-ferry-core v0.83.0
 	github.com/yi-nology/go-git-platform v1.15.2
 	github.com/yi-nology/goagent-kernel v0.101.0
-	github.com/yi-nology/goagent-runtime v0.21.2
+	github.com/yi-nology/goagent-runtime v0.21.3
 	golang.org/x/time v0.16.0
 	gopkg.in/yaml.v3 v3.0.1
 	gorm.io/gorm v1.31.2
@@ -123,13 +123,13 @@ require (
 	github.com/oagentkit/promptx v0.12.1 // indirect
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/core/transport/hertzbridge v0.1.2 // indirect
-	github.com/oekit/gormx v0.18.0 // indirect
-	github.com/oekit/redisx v0.23.0 // indirect
+	github.com/oekit/gormx v0.19.0 // indirect
+	github.com/oekit/redisx v0.24.0 // indirect
 	github.com/oekit/registry v0.11.5 // indirect
-	github.com/oekit/tracing v0.7.0 // indirect
+	github.com/oekit/tracing v0.8.0 // indirect
 	github.com/oekit/tracing/gormotel v0.1.1 // indirect
 	github.com/oekit/tracing/redisotel v0.1.1 // indirect
-	github.com/oekit/workflow v0.11.7 // indirect
+	github.com/oekit/workflow v0.12.0 // indirect
 	github.com/oklog/ulid/v2 v2.1.2 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
@@ -178,6 +178,7 @@ require (
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gorm.io/driver/mysql v1.6.0 // indirect
+	gorm.io/plugin/dbresolver v1.6.2 // indirect
 	modernc.org/libc v1.83.3 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.13.2 // indirect
