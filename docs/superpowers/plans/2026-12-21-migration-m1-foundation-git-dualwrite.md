@@ -41,6 +41,7 @@
 | 文件 | 职责 |
 |---|---|
 | `model/migration.go` | 迁移活动/仓库对/运行/事件作业模型、阶段常量、策略 JSON、请求结构 |
+| `model/migration_mapping.go` | `MigrationMapping` 新增 `CampaignID` 字段 |
 | `model/constants.go` | 四张新表表名 |
 | `model/init.go` | `allModels` 登记四个新模型 |
 | `model/migrate.go` | v25 迁移（建表 + `migration_mappings` 扩列/加宽） |
@@ -246,7 +247,7 @@ git commit -m "feat(gitlab): ArchiveManager archive/unarchive project"
 
 **Files:**
 - Create: `model/migration.go`
-- Modify: `model/constants.go`, `model/init.go`, `model/migrate.go`
+- Modify: `model/migration_mapping.go`, `model/constants.go`, `model/init.go`, `model/migrate.go`
 - Test: `model/migrate_v25_test.go`, `model/migration_test.go`
 
 **Interfaces:**
@@ -524,6 +525,15 @@ type AddMigrationRepoRequest struct {
 	TargetOwner   string `json:"target_owner"`
 	TargetName    string `json:"target_name"`
 }
+```
+
+- [ ] **Step 3.5: `MigrationMapping` 增加活动归属字段** — `model/migration_mapping.go`
+
+在 `MigrationMapping` 结构体 `ID` 字段后增加：
+
+```go
+	// CampaignID 所属搬迁活动(M2 回扫/门禁按活动取映射;旧一次性迁移行为 0)。
+	CampaignID uint `json:"campaignId" gorm:"not null;default:0;index"`
 ```
 
 - [ ] **Step 4: 登记表名、模型与 v25 迁移**
@@ -1430,13 +1440,17 @@ func TestCreateMigrationCampaignAndAddRepo(t *testing.T) {
 func TestCreateMigrationCampaign_RejectsNonGitLab(t *testing.T) {
 	svc, _, _ := newMigrationTestService(t)
 	ctx := context.Background()
-	gh := &model.Platform{Key: "gh", Name: "gh", Type: model.PlatformTypeGitHub,
+	gh1 := &model.Platform{Key: "gh1", Name: "gh1", Type: model.PlatformTypeGitHub,
 		InstanceURL: "github.com", APIURL: "https://api.github.com"}
-	require.NoError(t, svc.db.Create(gh).Error)
+	gh2 := &model.Platform{Key: "gh2", Name: "gh2", Type: model.PlatformTypeGitHub,
+		InstanceURL: "ghe.example.com", APIURL: "https://ghe.example.com/api/v3"}
+	require.NoError(t, svc.db.Create(gh1).Error)
+	require.NoError(t, svc.db.Create(gh2).Error)
 	_, err := svc.CreateMigrationCampaign(ctx, &model.CreateMigrationCampaignRequest{
-		Name: "bad", SourcePlatformID: gh.ID, TargetPlatformID: gh.ID,
+		Name: "bad", SourcePlatformID: gh1.ID, TargetPlatformID: gh2.ID,
 	})
 	require.Error(t, err)
+	require.Contains(t, err.Error(), "GitLab -> GitLab")
 }
 ```
 
