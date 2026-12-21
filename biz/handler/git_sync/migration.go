@@ -2,6 +2,7 @@ package git_sync
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/oekit/pkg/convert"
@@ -104,7 +105,11 @@ func UpdateMigration(ctx context.Context, c *app.RequestContext) {
 		Name        string `json:"name"`
 		Description string `json:"description"`
 	}
-	if err := c.BindAndValidate(&req); err != nil || req.ID == 0 {
+	if err := c.BindAndValidate(&req); err != nil {
+		response.BadRequest(c, "invalid request body: "+err.Error())
+		return
+	}
+	if req.ID == 0 {
 		response.BadRequest(c, "id is required")
 		return
 	}
@@ -137,8 +142,12 @@ func AddMigrationRepo(ctx context.Context, c *app.RequestContext) {
 		TargetOwner   string `json:"target_owner"`
 		TargetName    string `json:"target_name"`
 	}
-	if err := c.BindAndValidate(&req); err != nil || req.CampaignID == 0 || req.SourceRepoKey == "" {
-		response.BadRequest(c, "campaign_id and source_repo_key are required")
+	if err := c.BindAndValidate(&req); err != nil {
+		response.BadRequest(c, "invalid request body: "+err.Error())
+		return
+	}
+	if req.CampaignID == 0 || req.SourceRepoKey == "" || req.TargetOwner == "" || req.TargetName == "" {
+		response.BadRequest(c, "campaign_id, source_repo_key, target_owner and target_name are required")
 		return
 	}
 	svc, ok := requireSyncService(c)
@@ -190,6 +199,8 @@ func VerifyMigration(ctx context.Context, c *app.RequestContext) {
 		response.FromError(c, err)
 		return
 	}
+	recordAuditDetail(ctx, c, "verify", "migration", camp.Key, "执行搬迁一致性校验 "+camp.Key,
+		fmt.Sprintf("passed=%t blocking=%v", rep.Passed, rep.Blocking))
 	response.Success(c, rep)
 }
 
@@ -214,7 +225,11 @@ func RollbackMigration(ctx context.Context, c *app.RequestContext) {
 		CampaignID uint   `json:"campaign_id"`
 		Reason     string `json:"reason"`
 	}
-	if err := c.BindAndValidate(&req); err != nil || req.CampaignID == 0 {
+	if err := c.BindAndValidate(&req); err != nil {
+		response.BadRequest(c, "invalid request body: "+err.Error())
+		return
+	}
+	if req.CampaignID == 0 {
 		response.BadRequest(c, "campaign_id is required")
 		return
 	}
@@ -290,7 +305,11 @@ func migrationActionCampaign(ctx context.Context, c *app.RequestContext) (*coreb
 	var req struct {
 		CampaignID uint `json:"campaign_id"`
 	}
-	if err := c.BindAndValidate(&req); err != nil || req.CampaignID == 0 {
+	if err := c.BindAndValidate(&req); err != nil {
+		response.BadRequest(c, "invalid request body: "+err.Error())
+		return nil, nil, false
+	}
+	if req.CampaignID == 0 {
 		response.BadRequest(c, "campaign_id is required")
 		return nil, nil, false
 	}
@@ -310,7 +329,7 @@ func migrationActionCampaign(ctx context.Context, c *app.RequestContext) (*coreb
 }
 
 func migrationQueryUint(c *app.RequestContext, key string) uint {
-	return uint(convert.Str2Int(c.Query(key), 0))
+	return convert.Str2Uint(c.Query(key), 0)
 }
 
 func migrationQueryInt(c *app.RequestContext, key string) int {
