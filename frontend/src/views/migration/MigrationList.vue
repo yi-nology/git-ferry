@@ -130,8 +130,9 @@
           </a-col>
         </a-row>
 
-        <a-form-item label="回调地址（callback_url）">
-          <a-input v-model:value="createForm.callback_url" placeholder="https://example.com/migration/callback（可选）" />
+        <a-form-item label="回调地址（callback_url）" required>
+          <a-input v-model:value="createForm.callback_url" placeholder="https://ferry.example/api/webhook/receive/{repo_key}" />
+          <div class="hint">prepare 会把它注册为源仓 webhook 回调（源 GitLab 必须可达）；多仓库活动请保留 {repo_key} 占位符，prepare 会替换为每个源仓的 key。</div>
         </a-form-item>
 
         <a-form-item label="元数据类型（metadata_types）">
@@ -325,6 +326,10 @@ async function submitCreate() {
   }
   if (!createForm.target_platform_id) {
     notifyError('请选择目标 GitLab 平台')
+    return
+  }
+  if (!createForm.callback_url.trim()) {
+    notifyError('请填写回调地址 callback_url')
     return
   }
   creating.value = true

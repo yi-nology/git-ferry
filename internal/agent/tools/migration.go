@@ -187,7 +187,7 @@ type migrationCreateInput struct {
 	Description      string   `json:"description,omitempty" jsonschema:"活动描述,可选"`
 	SourcePlatformID uint     `json:"source_platform_id" jsonschema:"源 GitLab 平台 ID"`
 	TargetPlatformID uint     `json:"target_platform_id" jsonschema:"目标 GitLab 平台 ID(须与源平台为不同实例)"`
-	CallbackURL      string   `json:"callback_url,omitempty" jsonschema:"源仓 webhook 回调地址(prepare 阶段必需)"`
+	CallbackURL      string   `json:"callback_url" jsonschema:"源仓 webhook 回调地址(必填;多仓库活动用 {repo_key} 占位符,prepare 替换为各源仓 key)"`
 	MetadataTypes    []string `json:"metadata_types,omitempty" jsonschema:"要搬迁的元数据类型列表;空=仅 Git 双写。支持 label/milestone/issue/issue_comment/pull_request/cr_comment/release/wiki_page/protected_branch/member/setting"`
 	SeedStrategy     string   `json:"seed_strategy,omitempty" jsonschema:"Git 种子策略,可选,当前仅支持 api_replay(默认)"`
 	ProjectID        uint     `json:"project_id,omitempty" jsonschema:"所属项目 ID,可选(默认项目)"`
@@ -210,6 +210,9 @@ func (r *Registry) createMigrationCampaign(ctx context.Context, in migrationCrea
 	}
 	if err := coremodel.ValidateMigrationMetadataTypes(in.MetadataTypes); err != nil {
 		return failedJSON(err.Error()), nil
+	}
+	if strings.TrimSpace(in.CallbackURL) == "" {
+		return failedJSON("callback_url 必填(源仓 webhook 回调地址)"), nil
 	}
 	projectID := normalizeProjectID(in.ProjectID)
 	return r.dangerGuardProject(ctx, "migration_create", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
@@ -444,6 +447,10 @@ func (r *Registry) addMigrationWaiver(ctx context.Context, in migrationWaiverAdd
 	}
 	if strings.TrimSpace(in.Category) == "" || strings.TrimSpace(in.Key) == "" || strings.TrimSpace(in.Reason) == "" {
 		return failedJSON("category、key、reason 必填"), nil
+	}
+	switch strings.ToLower(strings.TrimSpace(in.Category)) {
+	case "mapping", "iid", "refs":
+		return failedJSON("category " + strings.TrimSpace(in.Category) + " 不允许豁免(mapping/iid/refs 属数据一致性底线)"), nil
 	}
 	projectID, err := r.migrationRepoProjectID(ctx, in.RepoID)
 	if err != nil {

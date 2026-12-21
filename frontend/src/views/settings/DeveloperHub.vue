@@ -286,6 +286,8 @@ const skills = [
   { name: 'gitferry-history', desc: '执行历史、失败诊断、重试' },
   { name: 'gitferry-ops', desc: '健康、盘点、RPO、漂移、审计、灾备' },
   { name: 'gitferry-workflow', desc: '失败排查 / 平台接入 / 灾备演练工作流' },
+  { name: 'gitferry-histsync', desc: '历史同步：计划、冲突裁决、移植、推送' },
+  { name: 'gitferry-migration', desc: '仓库搬迁双写：prepare/种子、一致性/豁免、切换/回滚' },
 ]
 
 type Cmd = { label: string; cmd: string; danger?: boolean }

@@ -40,6 +40,12 @@ GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发
 - **搬迁元数据能力 UI/CLI/MCP 全可达**：11 类 `metadata_types` 在创建弹窗、
   CLI `--metadata-types` 与 MCP `metadata_types` 暴露；验收未在真实双 GitLab
   实例上执行（以 fake 平台全链路自动化测试覆盖；偏差见设计文档 §18，手工验收清单见 §15.2）。
+- **搬迁创建/回滚契约收敛（最终评审修复波）**：`CreateMigration` HTTP、MCP
+  `migration_create` 与前端创建弹窗均校验 `callback_url` 必填，回调地址支持
+  `{repo_key}` 占位符（core prepare 按源仓替换，多仓活动缺占位符拒绝）；MCP
+  `migration_waiver_add` 本地拦截 `mapping/iid/refs` 禁豁免类别；HTTP rollback
+  强制要求非空 `reason`；`GET /api/v1/migration/parity` 统一走仓库对->活动项目
+  读权限链路；README/中文 README/DeveloperHub Skill 清单同步 54 工具/新命令组。
 
 ## [v3.36.0] - 2026-12-21
 

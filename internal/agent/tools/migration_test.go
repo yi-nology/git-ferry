@@ -55,8 +55,8 @@ func TestMigrationToolSchemas(t *testing.T) {
 	}{
 		{"migration_list", nil, []string{"project_id", "offset", "limit"}},
 		{"migration_get", []string{"campaign_id"}, nil},
-		{"migration_create", []string{"name", "source_platform_id", "target_platform_id"},
-			[]string{"description", "callback_url", "metadata_types", "seed_strategy", "project_id"}},
+		{"migration_create", []string{"name", "source_platform_id", "target_platform_id", "callback_url"},
+			[]string{"description", "metadata_types", "seed_strategy", "project_id"}},
 		{"migration_add_repo", []string{"campaign_id", "source_repo_key", "target_owner", "target_name"}, nil},
 		{"migration_prepare", []string{"campaign_id"}, nil},
 		{"migration_verify", []string{"campaign_id"}, nil},
@@ -278,6 +278,13 @@ func TestMigrationCreate_ValidationAndConfirm(t *testing.T) {
 		`{"name":"x","source_platform_id":1,"target_platform_id":2,"seed_strategy":"gitlab_native_import"}`)
 	require.NoError(t, err)
 	assert.Contains(t, out, "seed_strategy")
+
+	// 缺 callback_url → 拒绝(避免建出永远无法 prepare 的活动)。
+	out, err = reg.ByName("migration_create").InvokableRun(ctx,
+		`{"name":"x","source_platform_id":1,"target_platform_id":2}`)
+	require.NoError(t, err)
+	assert.Contains(t, out, "callback_url")
+	assert.False(t, sc.pendingSet, "参数非法不该弹确认")
 
 	// 合法请求:先确认,确认后执行。
 	args := `{"name":"搬迁1","description":"desc","source_platform_id":1,"target_platform_id":2,` +
@@ -516,6 +523,13 @@ func TestMigrationWaiverAdd(t *testing.T) {
 	assert.Contains(t, out, "reason")
 	assert.False(t, sc.pendingSet)
 
+	// 禁止豁免类别 → 本地拒绝,不进入确认链路。
+	out, err = reg.ByName("migration_waiver_add").InvokableRun(ctx,
+		`{"repo_id":10,"category":"iid","key":"src/app:1","reason":"nope"}`)
+	require.NoError(t, err)
+	assert.Contains(t, out, "不允许豁免")
+	assert.False(t, sc.pendingSet)
+
 	args := `{"repo_id":10,"category":"release","key":"src/app:v1.0.0","reason":"标题差异已确认"}`
 	out, err = reg.ByName("migration_waiver_add").InvokableRun(ctx, args)
 	require.NoError(t, err)
@@ -644,12 +658,12 @@ func TestMigrationCreate_ProjectScope(t *testing.T) {
 	reg := NewRegistry(m)
 	ctx := projectOperatorCtx(map[uint]authz.Role{2: authz.RoleOperator})
 
-	args := `{"name":"mig","source_platform_id":1,"target_platform_id":2,"project_id":2}`
+	args := `{"name":"mig","source_platform_id":1,"target_platform_id":2,"callback_url":"https://cb.example/hook","project_id":2}`
 	out, err := reg.ByName("migration_create").InvokableRun(ctx, args)
 	require.NoError(t, err)
 	assert.Contains(t, out, "confirmation_required")
 
-	argsOther := `{"name":"mig","source_platform_id":1,"target_platform_id":2,"project_id":3}`
+	argsOther := `{"name":"mig","source_platform_id":1,"target_platform_id":2,"callback_url":"https://cb.example/hook","project_id":3}`
 	out, err = reg.ByName("migration_create").InvokableRun(ctx, argsOther)
 	require.NoError(t, err)
 	assert.Contains(t, out, "forbidden")

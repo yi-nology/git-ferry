@@ -252,7 +252,7 @@ make apidoc       # 重新生成 docs/openapi.json + internal/pkg/swagger/openap
 | `operation_logs` | `OperationLog` | 操作审计 |
 | `mirror_channels` / `mirror_targets` / `mirror_runs` | `MirrorChannel` 等 | 镜像发布通道 |
 | `history_channels` / `history_targets` / `history_runs` / `history_overrides` | `HistoryChannel` 等 | 双仓内容同步 |
-| `migration_campaigns` / `migration_repos` / `migration_runs` / `migration_event_jobs` / `migration_waivers` | `MigrationCampaign` 等 | 仓库搬迁双写：活动 / 仓库对 / 运行记录 / 元数据事件作业 / 豁免（schema v25 建表，v27 补 `migration_waivers` 与 `migration_repos.event_watermark`） |
+| `migration_campaigns` / `migration_repos` / `migration_runs` / `migration_event_jobs` / `migration_waivers` | `MigrationCampaign` 等 | 仓库搬迁双写：活动 / 仓库对 / 运行记录 / 元数据事件作业 / 豁免（schema v25 建表，v27 补 `migration_waivers` 与 `migration_repos.event_watermark`，v28 映射身份按 campaign 隔离） |
 | `migration_mappings` | `MigrationMapping` | 搬迁对象身份映射（`pending → migrated / converged / failed`） |
 | `templates` | `tpl.Template` | 策略模板 |
 | `force_push_approvals` | `ForcePushApproval` | 强推审批 |

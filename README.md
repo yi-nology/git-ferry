@@ -403,7 +403,7 @@ gitferry schema list && gitferry schema show ops
 - Unified Envelope: `{ok, data, error, meta}`; `--format json|table|yaml`
 - Dangerous shortcuts (`task +run`, `ops +drill`, `ops +metadata-restore --execute`) return 409 unless `--yes`
 - `--all` paginate, `--dry-run` preview, `--csv` export
-- Command groups: `repo` / `task` / `history` / `histsync` / `ops` / `platform` / `webhook`, plus `auth` / `config` / `schema` / `api`
+- Command groups: `repo` / `task` / `history` / `histsync` / `migration` / `ops` / `platform` / `webhook`, plus `auth` / `config` / `schema` / `api`
 
 Install: see [Quick Start](#install-the-cli-humans).
 
@@ -435,6 +435,7 @@ make install-skills
 | `gitferry-repo` / `gitferry-task` / `gitferry-history` | Repos, tasks, run history |
 | `gitferry-ops` / `gitferry-workflow` | Ops checks, failure triage, DR, metadata restore |
 | `gitferry-histsync` | History sync: plan, conflict adjudication, transplant, push, audit chain |
+| `gitferry-migration` | Repo migration dual-write: campaign/repo pairs, prepare/seed, parity/waivers, cutover/rollback |
 
 See [`skills/README.md`](skills/README.md) for the full list and install notes.
 
@@ -446,7 +447,7 @@ Built on [CloudWeGo eino](https://github.com/cloudwego/eino) for the built-in ba
 
 Enable under **System → AI Assistant**: pick a preset (OpenAI / DashScope / DeepSeek / Ollama / vLLM / custom) or set **API Base URL**, choose **model** (or fetch list), set **API Key**, **Save** (hot reload to `data/ai-settings.json`, no restart).
 
-**42 tools**: queries, health, inventory, RPO, integrity, drift, audit, failure diagnosis, memory (`plan_mode` / `remember` / `recall`), `deep_analyze`, DR drills, history sync, delegate-to-external-agent. Read-only queries run directly; `run_task`, connection tests, and other dangerous ops require a UI confirmation card + one-shot token.
+**54 tools** (20 dangerous): queries, health, inventory, RPO, integrity, drift, audit, failure diagnosis, memory (`plan_mode` / `remember` / `recall`), `deep_analyze`, DR drills, history sync, repo migration, delegate-to-external-agent. Read-only queries run directly; `run_task`, connection tests, and other dangerous ops require a UI confirmation card + one-shot token.
 
 **Safety:** read-only by default; git credentials and model keys never enter prompts/logs; tool results are injected as data only (prompt-injection hardening).
 
@@ -485,7 +486,7 @@ What matters:
   into the worker context before the approval gate — same gate code as single-machine.
 
 - **No domain tools to rewrite**: the external agent connects back to this service's `/mcp`
-  over MCP, so all 42 tools (sync / mirror / ops / history sync) are available as-is.
+  over MCP, so all 54 tools (sync / mirror / ops / history sync / repo migration) are available as-is.
 - **Both backends mount this service's `/mcp`** for the external agent (`stdio` via the ACP
   `session/new`, `acpx` via a temporary `--mcp-config` file) — so the domain tools are
   reachable either way. The remaining differences: `stdio` can raise the **permission card**

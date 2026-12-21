@@ -398,7 +398,7 @@ gitferry schema list && gitferry schema show ops
 - 输出统一 Envelope：`{ok, data, error, meta}`；`--format json|table|yaml`
 - 危险操作（`task +run`、`ops +drill`、`ops +metadata-restore --execute`）默认 409 确认，脚本用 `--yes`
 - `--all` 分页拉全、`--dry-run` 批量预览、`--csv` 导出
-- 命令组：`repo` / `task` / `history` / `histsync` / `ops` / `platform` / `webhook`，外加 `auth` / `config` / `schema` / `api`
+- 命令组：`repo` / `task` / `history` / `histsync` / `migration` / `ops` / `platform` / `webhook`，外加 `auth` / `config` / `schema` / `api`
 
 安装方式见 [快速上手](#安装-cli人类用户)。
 
@@ -432,6 +432,7 @@ make install-skills
 | `gitferry-repo` / `gitferry-task` / `gitferry-history` | 仓库、任务、执行历史 |
 | `gitferry-ops` / `gitferry-workflow` | 运维巡检、失败排查、灾备、元数据回灌 |
 | `gitferry-histsync` | 历史同步：计划、冲突裁决、移植、推送、审计链 |
+| `gitferry-migration` | 仓库搬迁双写：活动/仓库对、prepare/种子、一致性/豁免、切换/回滚 |
 
 清单与安装说明见 [`skills/README.md`](skills/README.md)。
 
@@ -443,7 +444,7 @@ make install-skills
 
 侧栏 **系统 → AI 助手**：启用 → 选服务预设（OpenAI / DashScope / DeepSeek / Ollama / vLLM / 自定义）→ 获取模型 → 填 Key → **保存并热生效**（写 `data/ai-settings.json`，Runner 热重建）。
 
-**能力**：42 个工具（查询 / 健康 / 资产 / RPO / 完整性 / 漂移 / 审计链 / 失败诊断 / 记忆 / plan_mode / deep_analyze / 灾备演练 / 历史同步 / 委派外部 agent）。只读查询直接执行；`run_task`、连接测试等危险操作强制界面确认卡 + 一次性令牌。
+**能力**：54 个工具（20 个危险）（查询 / 健康 / 资产 / RPO / 完整性 / 漂移 / 审计链 / 失败诊断 / 记忆 / plan_mode / deep_analyze / 灾备演练 / 历史同步 / 仓库搬迁 / 委派外部 agent）。只读查询直接执行；`run_task`、连接测试等危险操作强制界面确认卡 + 一次性令牌。
 
 **安全边界**：只读默认；git 凭据与模型 Key 永不进入 prompt/日志；工具结果仅作数据注入（防 prompt 注入）。
 
@@ -471,7 +472,7 @@ make install-skills
 要点：
 
 - **领域工具不用重写**：外部 agent 经 MCP 客户端连回本服务 `/mcp`，
-  42 个工具（同步 / 镜像 / 运维 / 历史同步）直接可用。
+  54 个工具（同步 / 镜像 / 运维 / 历史同步 / 仓库搬迁）直接可用。
 - **授权档**：`ask`（每次弹授权卡，默认）/ `approve_reads` / `approve_all` / `deny`。
 - **换后端或改授权档 = 治理动作，仅 admin 角色**（普通模型参数改动不需要）。
 - **安全**：外部 agent 是**跑在本机上的子进程**，它的真实边界是**操作系统级**的

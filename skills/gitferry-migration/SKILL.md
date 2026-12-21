@@ -85,12 +85,12 @@ gitferry migration +create \
   --name "prod-gitlab-2026q4" \
   --description "旧 GitLab → 新 GitLab" \
   --source-platform-id 1 --target-platform-id 2 \
-  --callback-url "https://ferry.example/api/webhook/receive/<repo_key>" \
+  --callback-url "https://ferry.example/api/webhook/receive/{repo_key}" \
   --metadata-types label,milestone,issue,issue_comment,pull_request,cr_comment,release,wiki_page,protected_branch,member,setting \
   --seed-strategy api_replay \
   --project-id 1 --yes --format json
 
-# ③ 加仓库对（写，需 --yes）；可加多个
+# ③ 加仓库对（写，需 --yes）；可加多个（多仓库活动 callback_url 必须含 {repo_key} 占位符）
 gitferry migration +add-repo --campaign-id 4 \
   --source-repo-key gitlab/src/app --target-owner dst-group --target-name app \
   --yes --format json
@@ -107,7 +107,7 @@ gitferry migration +verify --campaign-id 4 --yes --format json
 gitferry migration +parity --repo-id 8 --format json
 
 # ⑦ 阻塞项豁免（可选，写；只对 blocking 的 fail 项，unsupported 警告不能/无需豁免）
-# blocking 行形如 "release/gitlab/src/app:v2.0.0: title source=... target=..."
+# 从 +parity JSON 的 checks[] 里取 status=fail 的 category/key（blocking 行由它们格式化而来）
 gitferry migration +waiver-add --repo-id 8 \
   --category release --key "gitlab/src/app:v2.0.0" \
   --reason "v2.0.0 标题差异已与发布负责人确认可接受" --yes --format json
@@ -122,7 +122,8 @@ gitferry migration +rollback --campaign-id 4 --reason "窗口取消，回退双�
 
 ### `+create` 参数要点
 
-- 必填：`--name`、`--source-platform-id`、`--target-platform-id`、`--callback-url`（prepare 会把它注册为源仓 webhook 回调，**源 GitLab 必须能回调 git-ferry**）。
+- 必填：`--name`、`--source-platform-id`、`--target-platform-id`、`--callback-url`（prepare 会把它注册为源仓 webhook 回调，**源 GitLab 必须能回调 git-ferry**，接收路由形如 `https://<git-ferry>/api/webhook/receive/{repo_key}`）。
+  - 单仓库活动可直接写完整回调 URL；**多仓库活动必须保留 `{repo_key}` 占位符**，prepare 会为每个源仓替换为实际的 `source_repo_key`（否则 prepare 拒绝，避免所有仓库的 webhook 都打到同一个仓库 key）。
 - 可选：`--description`、`--metadata-types`（逗号分隔，留空=只做 Git 双写）、`--seed-strategy`（默认 `api_replay`）、`--project-id`。
 - 源/目标必须是**不同实例**的 GitLab；同实例或同 platform id 会被拒绝（首期只支持跨实例 GitLab → GitLab）。
 - 策略在进入 `dual_write` 后不可修改（仅展示字段可改；CLI 未暴露 update，可用 raw API `POST /api/v1/migration/update`）。
@@ -170,14 +171,16 @@ gitferry migration +rollback --campaign-id 4 --reason "窗口取消，回退双�
 `mapping`、`iid`、`refs` 三类**禁止豁免**（服务端直接拒绝）。
 **`unsupported` 类别下的检查是 `warn`/`skip`，只会进 `warnings`/`unsupported`，从不进入 `blocking`；对它登记豁免是 no-op（不会生效），不需要也不应该这样做。**
 
-`category` 与 `key` 必须取自 `blocking` 行（行格式 `<category>/<key>: <detail>`，key 含 `<source_repo_key>:` 前缀），例如
-`release/gitlab/src/app:v2.0.0: title source="v2.0.0" target="Release 2.0.0"` → `--category release --key "gitlab/src/app:v2.0.0"`：
+`category` 与 `key` 必须取自 `+parity` 返回 JSON 的结构化 `checks[]` 条目中 `status=="fail"` 的那一项
+（`blocking` 列表只是由 `checks` 格式化出的展示行；不要从展示字符串猜解析，key 本身可能含冒号）。
+例如 checks 条目 `{"category":"release","key":"gitlab/src/app:v2.0.0","status":"fail",...}`
+→ `--category release --key "gitlab/src/app:v2.0.0"`：
 
 ```bash
-# 查看 blocking 项：每条形如 "<category>/<source_repo_key>:<check key>: <detail>"
+# 查看报告：checks[] 每项含 category/key/status/detail；status=fail 的项即阻塞项
 gitferry migration +parity --repo-id 8 --format json
 
-# 取 blocking 行斜杠前的 category 与冒号前的完整 key（含 <source_repo_key> 前缀）
+# 用 checks[] 里的 category 与完整 key（key 已含 <source_repo_key>: 前缀）登记豁免
 gitferry migration +waiver-add --repo-id 8 \
   --category release \
   --key "gitlab/src/app:v2.0.0" \
@@ -249,19 +252,21 @@ M2（元数据种子/事件/回扫/删除传播/Parity/豁免/成员角色恢复
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `create` 报 platform 必须是 GitLab / 不同实例 | 首期只支持跨实例 GitLab → GitLab | 检查 `platform +list` 的 type 与实例 URL |
-| `prepare` 报 `policy.callback_url is required` | 建活动时未填回调地址（CLI `+create` 强制要求 `--callback-url`；raw API 可建出空值） | 重建活动（策略进入双写后不可改） |
+| `create` 报 `callback_url` 必填 | 建活动未填源仓 webhook 回调地址（CLI / HTTP / MCP / UI 创建入口均校验） | 填源 GitLab 可达的接收地址；多仓库活动用 `https://<git-ferry>/api/webhook/receive/{repo_key}` 模板 |
+| `prepare` 报 `callback_url must contain {repo_key} placeholder for multi-repo campaigns` | 多仓库活动用了固定回调 URL，只能路由到单个仓库 key | 重建活动并使用含 `{repo_key}` 占位符的回调地址（策略不可改） |
+| `prepare` 报 `policy.callback_url is required` | 仅可能来自旧版本遗留的空回调活动 | 回滚/重建活动（策略进入双写后不可改） |
 | `prepare` 报目标仓非空 | 目标 owner/name 已存在且有分支 | 换目标路径，或确认空仓后重试 |
 | `prepare` 报 `target repo is not empty` 重试仍失败 | 首次部分失败后目标已有分支 | 确认目标空仓/清空后重试；已部分种子时按映射续跑 |
 | `add-repo` 报 `repos can only be added while campaign phase=prepare` | 已进入 `dual_write` | 无法再加仓；需新活动 |
 | `add-repo` 报源仓已绑定其他非终态活动 | 映射身份键全局唯一，同一源仓不能同时属于两个活动 | 结束/回滚旧活动或换源仓 |
 | `+parity` 报 `no parity report recorded yet` | 还没跑过 `+verify`（该命令只读最近一次落库报告） | 先 `gitferry migration +verify --campaign-id <ID> --yes` |
-| `verify` 失败且 `blocking` 仅含可豁免类别（非 `mapping`/`iid`/`refs`） | 保真/语义差异（如 `release`、`member`、`issue`、`label`） | 用 `blocking` 行的 `category`/`key` 登记豁免（`+waiver-add`），再 `+verify --yes` 复跑 |
+| `verify` 失败且 `blocking` 仅含可豁免类别（非 `mapping`/`iid`/`refs`） | 保真/语义差异（如 `release`、`member`、`issue`、`label`） | 从 `+parity` JSON 的 `checks[]` 取 `status=fail` 项的 `category`/`key` 登记豁免（`+waiver-add`），再 `+verify --yes` 复跑 |
 | `verify` 失败含 `mapping`/`iid`/`refs` | 数据未收敛或目标有旁路写入 | **不能豁免**；等 sweep/重试收敛、检查目标是否被人工改动，再复跑 |
-| 豁免登记后仍阻塞 | `category`/`key` 未按 `blocking` 行原值填写（少了 `<source_repo_key>:` 前缀、拼写不一致，或对 `unsupported` 警告登记） | 用 `+parity` 的 `blocking` 行取 `category` 与完整 `key`（如 `release` + `gitlab/src/app:v2.0.0`） |
+| 豁免登记后仍阻塞 | `category`/`key` 未按 checks 原值填写（少了 `<source_repo_key>:` 前缀、拼写不一致，或对 `unsupported` 警告登记） | 用 `+parity` JSON 的 `checks[]` 取 `category` 与完整 `key`（如 `release` + `gitlab/src/app:v2.0.0`） |
 | `cutover` 报 `requires phase=verifying` | 没通过 verify 或活动在其他阶段 | 先 `+verify --yes` 到 `verifying` |
 | `cutover` 失败且活动回 `dual_write` | 冻结后最终门禁/追平/成员恢复失败，已自动回滚 | 看 `+runs` 的 `cutover` 错误与最新 `+parity`，修复后重新 verify → cutover |
 | 活动 `failed` | 自动回滚（解冻/补偿）也失败 | 立即人工检查源/目标两侧状态（源是否仍归档、目标是否只读），再决定 `+rollback` 或手工恢复 |
-| 目标成员看不到写权限 | 双写期正常：已映射的源仓成员在目标侧被强制只读 | 等 cutover 恢复角色；未映射成员需 `member_map`/同名目标用户 |
+| 目标成员看不到写权限 | 双写期正常：已映射的源仓成员在目标侧被强制只读 | 等 cutover 恢复角色；未映射成员需服务端预配置 `member_map`（当前暴露接口不可配置）或目标同名用户 |
 | 目标侧 Release 少附件 / 缺系统备注 / MR 非 draft | 已知保真边界 | 如实告知用户并按报告豁免或手工补 |
 
 ## 7. REST API 对照（raw API / curl）

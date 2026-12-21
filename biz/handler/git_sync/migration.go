@@ -3,6 +3,7 @@ package git_sync
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/cloudwego/hertz/pkg/app"
 	"github.com/oekit/pkg/convert"
@@ -70,8 +71,9 @@ func CreateMigration(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, err.Error())
 		return
 	}
-	if req.Name == "" || req.SourcePlatformID == 0 || req.TargetPlatformID == 0 {
-		response.BadRequest(c, "name, source_platform_id, target_platform_id are required")
+	callbackURL := strings.TrimSpace(req.CallbackURL)
+	if req.Name == "" || req.SourcePlatformID == 0 || req.TargetPlatformID == 0 || callbackURL == "" {
+		response.BadRequest(c, "name, source_platform_id, target_platform_id and callback_url are required")
 		return
 	}
 	svc, ok := requireSyncService(c)
@@ -88,7 +90,7 @@ func CreateMigration(ctx context.Context, c *app.RequestContext) {
 	camp, err := svc.CreateMigrationCampaign(ctx, &model.CreateMigrationCampaignRequest{
 		ProjectID: projectID, Name: req.Name, Description: req.Description,
 		SourcePlatformID: req.SourcePlatformID, TargetPlatformID: req.TargetPlatformID,
-		MetadataTypes: req.MetadataTypes, SeedStrategy: req.SeedStrategy, CallbackURL: req.CallbackURL,
+		MetadataTypes: req.MetadataTypes, SeedStrategy: req.SeedStrategy, CallbackURL: callbackURL,
 	})
 	if err != nil {
 		response.FromError(c, err)
@@ -237,6 +239,11 @@ func RollbackMigration(ctx context.Context, c *app.RequestContext) {
 		response.BadRequest(c, "campaign_id is required")
 		return
 	}
+	reason := strings.TrimSpace(req.Reason)
+	if reason == "" {
+		response.BadRequest(c, "reason is required")
+		return
+	}
 	svc, ok := requireSyncService(c)
 	if !ok {
 		return
@@ -249,11 +256,11 @@ func RollbackMigration(ctx context.Context, c *app.RequestContext) {
 	if !RequireProject(ctx, c, authz.ActionWrite, camp.ProjectID, "migration", camp.Key) {
 		return
 	}
-	if err := svc.RollbackMigration(ctx, req.CampaignID, req.Reason); err != nil {
+	if err := svc.RollbackMigration(ctx, req.CampaignID, reason); err != nil {
 		response.FromError(c, err)
 		return
 	}
-	recordAuditDetail(ctx, c, "rollback", "migration", camp.Key, "回滚搬迁活动: "+req.Reason, "")
+	recordAuditDetail(ctx, c, "rollback", "migration", camp.Key, "回滚搬迁活动: "+reason, "")
 	response.Success(c, map[string]any{"success": true})
 }
 
