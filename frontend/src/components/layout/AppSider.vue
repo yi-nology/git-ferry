@@ -52,6 +52,10 @@
           <template #icon><CloudUploadOutlined /></template>
           <span>镜像中心</span>
         </a-menu-item>
+        <a-menu-item key="/migration">
+          <template #icon><SwapOutlined /></template>
+          <span>仓库搬迁</span>
+        </a-menu-item>
       </a-menu-item-group>
 
       <a-menu-item-group key="g-auto">
@@ -119,6 +123,7 @@ import {
   SettingOutlined,
   FileTextOutlined,
   CloudUploadOutlined,
+  SwapOutlined,
   HistoryOutlined,
   ThunderboltOutlined,
   RobotOutlined,
@@ -135,6 +140,7 @@ const activeKey = computed(() => {
   const p = route.path
   if (p.startsWith('/repos/config/') || p.startsWith('/local-repos/')) return '/repos'
   if (p.startsWith('/mirror/')) return '/mirror'
+  if (p.startsWith('/migration/')) return '/migration'
   return p
 })
 const selectedKeys = computed(() => [activeKey.value])

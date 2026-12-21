@@ -125,6 +125,7 @@ const parentTitle = computed(() => {
   if (p.startsWith('/sync')) return '同步任务'
   if (p.startsWith('/repos') || p.startsWith('/local-repos/')) return '仓库管理'
   if (p.startsWith('/mirror')) return '镜像中心'
+  if (p.startsWith('/migration')) return '仓库搬迁'
   if (p.startsWith('/webhook')) return 'Webhook 规则'
   if (p.startsWith('/logs/webhook-events')) return 'Webhook 事件'
   if (p.startsWith('/logs')) return '日志'
