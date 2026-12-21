@@ -2,6 +2,45 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.37.0] - 2026-12-21
+
+### Added
+
+- **仓库搬迁双写 M2/M3 壳层 API**：补齐 `GET /api/v1/migration/repos`、
+  `GET /api/v1/migration/waivers`、`POST /api/v1/migration/waiver`、
+  `POST /api/v1/migration/waiver/delete`（项目作用域读/写鉴权与审计
+  `waiver_add`/`waiver_delete`，`waived_by` 取真实主体）；
+  `idl/migration.thrift` 与双份 OpenAPI 同步。
+- **前端「仓库搬迁」页**：新增 `/migration` 列表/新建弹窗与 `/migration/:id`
+  详情页（仓库对、prepare/verify/cutover/rollback 动作与二次确认、
+  一致性报告及阻塞/告警/不支持清单、豁免登记/撤销、执行记录）；只读用户隐藏
+  写操作；路由、侧栏管理分组入口与面包屑接入。
+- **CLI `gitferry migration` 命令组**（14 子命令）：`+list/+get/+create/+add-repo/
+  +repos/+prepare/+verify/+cutover/+rollback/+runs/+parity/+waivers/+waiver-add/
+  +waiver-delete`；沿用 histsync 的 flag allowlist、缺参本地校验与写/危险操作
+  确认门（写操作与 `+cutover` 缺 `--yes` 返回 409）。
+- **搬迁域 MCP/AI 工具 11 个**：只读 `migration_list/get/parity/waiver_list`；
+  写/危险 `migration_create/add_repo/prepare/verify/cutover/rollback/waiver_add`
+  （`addDanger` + `dangerGuardProject`：角色、项目写作用域、用户确认、权限策略；
+  `migration_add_repo` 另校验源仓库跨项目写权限）。注册表 54 个工具（危险 20 个）。
+- **Agent Skill `gitferry-migration`**：搬迁工作流、阶段语义、元数据类型与依赖、
+  Parity/豁免（`<source_repo_key>:` key 前缀、`mapping/iid/refs` 不可豁免）、
+  保真边界与安全规则；`skills/README.md`、`gitferry-shared` 索引同步。
+- **文档**：`ARCHITECTURE.md` 增搬迁域（功能/服务域/表/路由/CLI/MCP/Skill）；
+  `docs/design/migration-dual-write-design.md` 状态更新为 M2/M3 已实现并新增
+  「实现状态与偏差（2026-12-21）」；`docs/design/README.md` 状态同步。
+
+### Changed
+
+- **搬迁元数据双写接线 M2 core**：壳层配套 `git-ferry-core v0.85.0`
+  （元数据种子/事件 worker/回扫/Parity/豁免/成员角色恢复；开发期经 `go.work`
+  联调）与 `go-git-platform v1.18.0`（`IssueComment.System`）。发版顺序：
+  SDK v1.18.0 → core v0.85.0 → 本壳 v3.37.0；升级 `go.mod` 后须以
+  `GOWORK=off` 做发布态构建校验。
+- **搬迁元数据能力 UI/CLI/MCP 全可达**：11 类 `metadata_types` 在创建弹窗、
+  CLI `--metadata-types` 与 MCP `metadata_types` 暴露；验收未在真实双 GitLab
+  实例上执行（以 fake 平台全链路自动化测试覆盖，偏差与手工清单见设计文档 §18）。
+
 ## [v3.36.0] - 2026-12-21
 
 ### Added

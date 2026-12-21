@@ -1,8 +1,9 @@
 # 仓库搬迁双写：跨实例 GitLab 迁移设计
 
-> 2026-12-21 · 状态：M1 已实现（待发版）
+> 2026-12-21 · 状态：M2/M3 已实现（待发版）
 > 形态：git-ferry 新增「搬迁活动（Migration）」编排域 —— git-ferry-core 扩展 + 壳层 API/前端/CLI
 > 首期场景：GitLab 跨实例搬迁（旧实例 → 新实例），旧仓唯一可写、新仓只读跟随
+> 发布链路（待发版）：`go-git-platform v1.18.0`（`IssueComment.System`）→ `git-ferry-core v0.85.0` → `git-ferry v3.37.0`
 
 ---
 
@@ -577,3 +578,35 @@ API Key scope 与 RBAC 沿用现有项目作用域（manage 才能写，readonly
   不承诺防止恶意管理员。
 - **大批量仓库**：首期单仓串行语义先验证正确性；批量活动的并发度与限流策略在 M3 后按平台限额调优。
 - **历史数据与审计**：完成/回滚后映射与报告保留；清理策略与现有审计保留期一致，不在首期自动删除。
+
+---
+
+## 18. 实现状态与偏差（2026-12-21）
+
+> 状态：M1/M2/M3 已实现（待发版）。发布顺序：`go-git-platform v1.18.0` → `git-ferry-core v0.85.0` → `git-ferry v3.37.0`（壳 `go.mod` 仍钉旧版，发布时由 controller 升级并切 `GOWORK=off` 校验）。
+
+### 18.1 已交付范围
+
+- **M1（core v0.84.0 / 壳 v3.36.0）**：schema v25 四表 + `migration_mappings` 扩展；搬迁阶段状态机与错误分类（validation / conflict / not-found）；活动/仓库对 CRUD；prepare 预检、目标建仓（空仓校验）、托管 `SyncTask`（`SyncMode=all`、tags/submodules/prune/force、10 分钟兜底 cron）、源仓 webhook + 规则接线、default_branch 对齐；Git refs Parity；verify；cutover（归档冻结 → 最终同步 → 最终门禁 → 启用目标 → 清理 webhook/规则、禁用任务）与自动/人工回滚。
+- **M2（core v0.85.0）**：schema v27（`migration_waivers` 表 + `migration_repos.event_watermark` 列）；元数据类型与依赖校验（`issue_comment` 需 `issue`、`cr_comment` 需 `pull_request`）；元数据全量种子（label / milestone / issue+评论 / MR+评论 / release / settings / protected_branch / member，`wiki_page` 走托管任务 `SyncWiki`）；事件入队（webhook 接收 hook + 扫描器按 `event_watermark` 补漏）+ 持久化 `migration_event_jobs` 队列 + worker（按 kind 区分租约/超时、CAS 认领、退避重试、耗尽 `exhausted`、停机归还认领）；周期回扫（`SweepMigrationRepo` / `scheduleDueMigrationSweeps`，活动锁串行、删除传播、漂移 outbox）；元数据 Parity（含 issue/MR IID 对齐、`unsupported` 清单）与 `migration_waivers` 豁免；cutover 成员角色恢复（失败补偿回 `read`）与最终门禁；outbox 主题 `migration.parity_passed` / `migration.parity_failed` / `migration.drift`；`WithMigrationWorkerEnabled` 生命周期选项；SDK `IssueComment.System` 依赖（v1.18.0）。
+- **M3（壳 v3.37.0）**：壳层补齐 `GET /api/v1/migration/repos`、`GET /api/v1/migration/waivers`、`POST /api/v1/migration/waiver`、`POST /api/v1/migration/waiver/delete`（IDL/OpenAPI 同步、项目作用域读/写鉴权与审计）；前端「仓库搬迁」列表/详情页（新建活动、仓库对、prepare/verify/cutover/rollback、Parity 报告、豁免、执行记录）；CLI `gitferry migration` 命令组 14 子命令（写/危险确认门、flag allowlist、缺参本地校验）；MCP/AI 11 个 `migration_*` 工具（4 只读 + 7 危险）；Agent Skill `gitferry-migration`；文档与 CHANGELOG。
+
+### 18.2 保真边界与实际偏差
+
+以下为按代码核对后的**实际口径**；与上文早期设计描述不一致处以本节为准。未覆盖/降级能力均通过 `degraded` / `unsupported` / `warnings` 显式呈现，不静默。
+
+| 主题 | 实际实现 |
+|---|---|
+| 系统备注 | `IssueComment.System` 仅 GitLab adapter 从 `Note.System` 填充（SDK v1.18.0），其他平台恒 `false`；源侧系统评论/备注跳过、note webhook `object_attributes.system=true` 不入队、目标侧系统评论不参与「多余评论」判定；跳过数量汇入 `unsupported/system_notes` 警告。 |
+| MR 保真 | 源 `merged` 映射为目标 `closed` 并补一条幂等镜像说明 `Mirrored from source merged MR !<iid> (<head sha>)`，不重放合并动作；draft 源 MR 以非草稿创建/收敛并记 `unsupported/draft/<iid>`；approvals / reviewers / assignees 不复制；MR 评论统一走普通 note（`CreateCRNote` / `UpdateCRNote` / `DeleteCRNote`），不保留行内讨论定位与 resolved 状态。 |
+| Release | tag / title / body / draft / prerelease 对齐；release assets 不复制（seed 记 degraded，Parity 报 `unsupported/release_assets/<tag>` 及数量）；源 release 删除按 `propagate_deletes` 传播。 |
+| 成员 | 双写期遍历源仓协作者（`policy.member_map` 可选，缺省同名兜底），在目标侧设为 `read`（既有非 `read` 角色先移除再按 `read` 添加）；目标平台查无此用户时降级跳过、不留失败映射；cutover 仅按已收敛的 `member` 映射恢复角色，且角色取**源仓当前权限**（不是 prepare 时快照）；映射成员已不在目标协作者中则拒绝部分恢复并回滚（fail-closed），恢复中途失败会确定性补偿回 `read`。Issue assignee 仅按 `member_map` 或目标同名成员映射，未命中省略并记 degraded；机器人/项目访问令牌不计入。 |
+| Wiki | `wiki_page` 仅将托管 `SyncTask.SyncWiki` 置 `true`（Wiki git 仓走现有 Git 同步），不调用平台 Wiki API；Parity 只检查托管任务 `SyncWiki` 配置，逐页/分支引用 diff 未实现，固定输出 `unsupported/wiki/refs` 警告。 |
+| LFS / 子模块 | 托管 `SyncTask` 启用 tags / submodules / prune / force，但 **M2 未实现源仓 LFS 自动探测与 `GitLFS` 开启**（任务 `GitLFS` 保持默认 false，preflight 也未探测 LFS 存在性）；需要 LFS 的仓库上线前须另行评估/手工处理。 |
+| 分支保护 / 设置 | 仅对齐 SDK 可表达字段（保护分支指纹覆盖 branch/rule name、required approving reviews、required status checks/contexts、force push/deletion、push whitelist、signed commits、protected file patterns、code owner/admin 等字段；项目设置仅 description / default_branch / private）；源 description 为空时无法清空目标非空 description（seed 记 degraded，Parity 按精确值比较会如实报 fail）；CI/CD 变量、Runner、Deploy Key 等按非目标不迁移。 |
+| 删除传播 | `propagate_deletes=true`：源 issue/MR 消失时目标关闭（保留历史）、评论/备注与 release 删除；`label` / `milestone` / `protected_branch` / `member` 不做删除传播，仅回扫告警 `source_missing`。`propagate_deletes=false` 时仅告警 `source_missing`。 |
+| 豁免 | 仅 `fail → warn`（`detail` 前缀 `waived: <reason>;`），检查 key 带 `<source_repo_key>:` 前缀；`mapping` / `iid` / `refs` 类别永远不可豁免（登记拒绝，应用时防御性跳过）。`policy.allow_waivers` 已建模并展示，但登记/应用路径当前未强制该开关（默认 `true`）。 |
+| Outbox | `migration.parity_passed` / `migration.parity_failed` / `migration.drift` 仅落 `outbox_events`（`TaskKey="migration:<campaign_key>"`、`RunID=0`）；core outbox 分发器尚无迁移主题分支、壳层通知渠道未接线，事件行保留待后续消费者接入。sweep 仅在 drift `warnings > 0` 时发 `migration.drift`，degraded 说明单独计数不触发漂移事件。 |
+| 目标 IID | Parity 对 issue/MR 映射行做源/目标编号数值相等检查（类别 `iid`，不可豁免），不一致阻塞 cutover；不自动改写交叉引用。 |
+| 托管任务标识 | 仓库对记录 `sync_task_key` 并在前端详情展示；任务列表页「由搬迁活动托管」标识未实现（无 `managed_by` 字段）。 |
+| 真实 E2E | 本环境无真实双 GitLab 实例，未执行真实跨实例 E2E 与故障注入；全链路由 fake 平台/metadata 自动化测试覆盖（见 §15.1 与 M3 Task5 验收覆盖映射），手工验收清单见 §15.2。 |

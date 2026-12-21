@@ -86,6 +86,10 @@
 8. **AI 助手** — 对话式运维，**执行后端可插拔**：内置 eino（OpenAI 兼容端点）
    或外部 AI coding 工具（ACP 驱动，工具在 agent 侧经本服务 `/mcp` 执行）；
    模型/端点/后端均可界面配置，热生效
+9. **仓库搬迁双写** — 跨实例 GitLab 搬迁：活动/仓库对阶段状态机
+   （`prepare → dual_write → verifying → cutover → completed / rolled_back / failed`）、
+   Git 引用 + 平台元数据双写、一致性校验与豁免、cutover/回滚
+   （设计见 [`docs/design/migration-dual-write-design.md`](docs/design/migration-dual-write-design.md)）
 
 ### 1.6 Web 控制台
 
@@ -108,6 +112,7 @@ my_project/
 │   ├── service/                     # 业务服务层
 │   ├── executor/                    # 同步/备份/DR 执行引擎
 │   ├── mirror/                      # 镜像通道 + history/ 双仓内容同步
+│   ├── migration/                   # 搬迁阶段状态机 / Git refs Parity / 元数据指纹
 │   ├── repository/                  # GORM 数据访问层
 │   ├── health/  lock/  tpl/  pkg/   # 健康聚合 / 锁 / 模板 / 公共件
 │
@@ -122,16 +127,16 @@ my_project/
 │   │   └── serve/                   # HTTP 启动（内网壳亦复用）
 │   ├── internal/
 │   │   ├── corebridge/              # 引擎桥梁（壳唯一入口）
-│   │   ├── cli/                     # gitferry CLI（cobra）
+│   │   ├── cli/                     # gitferry CLI（cobra，含 migration 命令组）
 │   │   ├── agent/                   # AI 助手门面 + 工具注册表（后端可插拔）
 │   │   │   ├── engine/             # 执行后端契约 + ACP 外部 agent（acpx / stdio）
 │   │   │   └── engine_eino.go      # 内置 eino 后端
 │   │   ├── mcp/                     # MCP Streamable HTTP 端点
 │   │   ├── gitserve/                # Git Smart HTTP 只读
 │   │   ├── notify/  metrics/  runwatch/  converter/  version/
-│   ├── frontend/
-│   ├── idl/                         # thrift IDL
-│   ├── skills/                      # Agent Skills
+│   ├── frontend/                    # Vue 3 控制台（含「仓库搬迁」页）
+│   ├── idl/                         # thrift IDL（含 migration.thrift）
+│   ├── skills/                      # Agent Skills（含 gitferry-migration）
 │   └── conf/config.yaml
 │
 └── git-ferry-intranet/              # 内网壳（独立仓）
@@ -176,6 +181,7 @@ func NewService(cfg *Config, opts ...Option) (*Service, error)
 | 灾备 | `RunDRDrill` / `VerifyDrillChain` / `RPOReport` | 演练与 RPO |
 | 镜像 | 镜像通道 CRUD / `Preview` / `Verify` / 版本矩阵 | 开源发布通道 |
 | 历史同步 | 通道 CRUD / `Plan` / `Resolve` / `Preview` / `Apply` / `Push` / `Rollback` | 双仓内容回合 |
+| 搬迁 | 活动/仓库对 CRUD、`PrepareMigration` / `VerifyMigration` / `CutoverMigration` / `RollbackMigration`、`ListMigrationRuns` / `GetMigrationParity`、`ListMigrationRepos` / `GetMigrationRepo`、豁免 `List/Add/DeleteMigrationWaiver`、`SweepMigrationRepo` | 跨实例 GitLab 搬迁双写（Git + 元数据） |
 | 治理 | 审计哈希链、RBAC、force-push 审批、模板 | 合规与策略 |
 
 core 导出 `(*Service)` 方法约 135 个，**零 HTTP 渗入**（`net/http` 仅出站用途）。
@@ -187,6 +193,7 @@ core 导出 `(*Service)` 方法约 135 个，**零 HTTP 渗入**（`net/http` �
 | `service` | 业务服务层入口与各领域服务 |
 | `executor` | 同步/备份/DR 演练执行引擎、pipeline、bundle 与远端备份 |
 | `mirror` | 镜像通道门禁、身份改写、语义校验、跨实例互斥；`mirror/history` 为双仓内容同步 |
+| `migration` | 搬迁阶段状态机、Git refs Parity 对比、元数据指纹与成员权限归一 |
 | `repository` | GORM 数据访问层 |
 | `model` | GORM 模型 + 版本化迁移 |
 | `health` | 健康检查聚合 |
@@ -196,7 +203,7 @@ core 导出 `(*Service)` 方法约 135 个，**零 HTTP 渗入**（`net/http` �
 
 ## 4. IDL 定义 (Thrift + hz 规范)
 
-IDL 位于 `idl/`，按域拆分：`git_sync.thrift`（聚合）、`sync_task.thrift`、`repo.thrift`、`platform.thrift`、`webhook.thrift`、`ops.thrift`、`mirror.thrift`、`ai.thrift`、`operation_log.thrift`、`system.thrift`、`base.thrift`。
+IDL 位于 `idl/`，按域拆分：`git_sync.thrift`（聚合）、`sync_task.thrift`、`repo.thrift`、`platform.thrift`、`webhook.thrift`、`ops.thrift`、`mirror.thrift`、`migration.thrift`、`ai.thrift`、`operation_log.thrift`、`system.thrift`、`base.thrift`。
 
 ```thrift
 // idl/sync_task.thrift
@@ -230,7 +237,7 @@ make apidoc       # 重新生成 docs/openapi.json + internal/pkg/swagger/openap
 
 ## 5. 数据模型
 
-12 张表由 `model.InitDB` 的 `AutoMigrate` 自动创建（sqlite / mysql 通用）。
+核心表由 `model.InitDB` 的 `AutoMigrate` 自动创建（新表/新列由 `model/migrate.go` 的版本化迁移补齐；sqlite / mysql 通用）。
 
 | 表 | 模型 | 说明 |
 |---|---|---|
@@ -245,6 +252,8 @@ make apidoc       # 重新生成 docs/openapi.json + internal/pkg/swagger/openap
 | `operation_logs` | `OperationLog` | 操作审计 |
 | `mirror_channels` / `mirror_targets` / `mirror_runs` | `MirrorChannel` 等 | 镜像发布通道 |
 | `history_channels` / `history_targets` / `history_runs` / `history_overrides` | `HistoryChannel` 等 | 双仓内容同步 |
+| `migration_campaigns` / `migration_repos` / `migration_runs` / `migration_event_jobs` / `migration_waivers` | `MigrationCampaign` 等 | 仓库搬迁双写：活动 / 仓库对 / 运行记录 / 元数据事件作业 / 豁免（schema v25 建表，v27 补 `migration_waivers` 与 `migration_repos.event_watermark`） |
+| `migration_mappings` | `MigrationMapping` | 搬迁对象身份映射（`pending → migrated / converged / failed`） |
 | `templates` | `tpl.Template` | 策略模板 |
 | `force_push_approvals` | `ForcePushApproval` | 强推审批 |
 
@@ -343,6 +352,7 @@ func matchBranch(pattern, branch string) bool {
 | 运维 | `/api/v1/ops/*` | 健康、盘点、待办、趋势、模板、备份、灾备、审计、审批、漂移、Org 映射 |
 | 镜像 | `/api/v1/mirror/*` | 镜像通道、目标、版本矩阵、校验 |
 | 历史同步 | `/api/v1/histsync/*` | 通道、目标、计划、裁决、预检、移植、推送、回滚、审计 |
+| 搬迁 | `/api/v1/migration*` | 活动/仓库对、prepare/verify/cutover/rollback、runs/parity、豁免；项目作用域鉴权 |
 | AI | `/api/v1/ai/*` | 状态、对话、配置、模型列表 |
 | 日志 | `/api/v1/logs/operations` | 操作日志 |
 | 系统 | `/api/v1/system/status` | 系统状态 |
@@ -378,10 +388,11 @@ func matchBranch(pattern, branch string) bool {
 
 ### 7.4 CLI
 
-`internal/cli` 基于 cobra，命令组：`repo` / `task` / `history` / `histsync` / `ops` / `platform` / `webhook`，外加 `auth` / `config` / `schema` / `api` / `version`。
+`internal/cli` 基于 cobra，命令组：`repo` / `task` / `history` / `histsync` / `migration` / `ops` / `platform` / `webhook`，外加 `auth` / `config` / `schema` / `api` / `version`。
 
 - **输出统一 Envelope**：`{ok, data, error, meta}`；`--format json|table|yaml`。
-- **危险操作确认门**：`task +run`、`ops +drill`、`ops +metadata-restore --execute` 等缺 `--yes` 时返回 409。
+- **危险操作确认门**：`task +run`、`ops +drill`、`ops +metadata-restore --execute`、`migration +prepare/+verify/+cutover/+rollback/+waiver-*` 等缺 `--yes` 时返回 409。
+- **搬迁命令组**：`migration +list/+get/+create/+add-repo/+repos/+prepare/+verify/+cutover/+rollback/+runs/+parity/+waivers/+waiver-add/+waiver-delete`（14 子命令，flag allowlist 拒绝未消费参数，写操作本地校验必填项）。
 - **拒绝无用参数**：`histsync` 子命令若收到本命令不消费的 flag，直接报错退出（静默丢弃比报错危险得多 —— 让人以为操作生效了）。
 - **凭据不进命令历史**：写凭据用 `--credential-file`。
 - **退出码分级**：批量部分失败时退出码非 0。
@@ -390,7 +401,7 @@ func matchBranch(pattern, branch string) bool {
 
 MCP 端点与 AI 助手**共用同一注册表**（`internal/agent/tools`），MCP 只是协议适配壳。
 
-- 42 个工具，其中 13 个标注为**危险**（需用户确认，且只读角色一律拒绝）。
+- 54 个工具，其中 20 个标注为**危险**（需用户确认，且只读角色一律拒绝）；搬迁域 11 个（4 只读 + 7 写/危险：`migration_list/get/parity/waiver_list` 与 `migration_create/add_repo/prepare/verify/cutover/rollback/waiver_add`）。
 - 危险标注只写在注册处（`addDanger`），别处不另抄清单 —— 派生视图（系统提示词、权限守卫）从注册表取。
 - 危险工具必须有**角色闸门**：不能只靠「MCP 路径不注入 scope」这种偶然挡住写操作。
 - 写记忆类工具按危险处理：记忆会进每次会话的 system prompt，是持久化提示注入的通道。
@@ -433,7 +444,7 @@ MCP 端点与 AI 助手**共用同一注册表**（`internal/agent/tools`），M
 
 ### 7.6 Agent Skills
 
-`skills/` 提供可安装的知识库：`gitferry-shared`（认证/Envelope/安全规则）、`gitferry-repo` / `gitferry-task` / `gitferry-history`、`gitferry-ops` / `gitferry-workflow`、`gitferry-histsync`。
+`skills/` 提供可安装的知识库：`gitferry-shared`（认证/Envelope/安全规则）、`gitferry-repo` / `gitferry-task` / `gitferry-history`、`gitferry-ops` / `gitferry-workflow`、`gitferry-histsync`、`gitferry-migration`（仓库搬迁双写）。
 
 约定：Skills 与服务端 AI 工具语义对齐，改一侧同步另一侧。
 
