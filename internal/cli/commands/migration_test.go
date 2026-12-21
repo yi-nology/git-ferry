@@ -179,6 +179,25 @@ func TestMigrationFlagToRequest(t *testing.T) {
 			},
 		},
 		{
+			name: "create with explicit seed strategy",
+			verb: "+create",
+			set: map[string]string{
+				"name": "seeded", "source-platform-id": "1", "target-platform-id": "2",
+				"callback-url":  "https://ferry.example/cb",
+				"seed-strategy": "api_replay",
+			},
+			wantMeth: http.MethodPost, wantPath: "/api/v1/migration/create",
+			wantBody: map[string]any{
+				"name":               "seeded",
+				"description":        "",
+				"source_platform_id": float64(1),
+				"target_platform_id": float64(2),
+				"callback_url":       "https://ferry.example/cb",
+				"metadata_types":     []any{},
+				"seed_strategy":      "api_replay",
+			},
+		},
+		{
 			name: "add-repo",
 			verb: "+add-repo",
 			set: map[string]string{
@@ -476,6 +495,7 @@ func TestMigrationWriteCommandsConfirm(t *testing.T) {
 			"campaign-id": "4", "source-repo-key": "s", "target-owner": "o", "target-name": "n",
 		}},
 		{"+prepare", map[string]string{"campaign-id": "4"}},
+		{"+verify", map[string]string{"campaign-id": "4"}},
 		{"+cutover", map[string]string{"campaign-id": "4"}},
 		{"+rollback", map[string]string{"campaign-id": "4", "reason": "abort"}},
 		{"+waiver-add", map[string]string{
@@ -504,8 +524,8 @@ func TestMigrationWriteCommandsConfirm(t *testing.T) {
 	}
 }
 
-// TestMigrationReadAndVerifyNeedNoConfirm 读操作与 verify 不需要 --yes。
-func TestMigrationReadAndVerifyNeedNoConfirm(t *testing.T) {
+// TestMigrationReadOpsNeedNoConfirm 只读操作不需要 --yes。
+func TestMigrationReadOpsNeedNoConfirm(t *testing.T) {
 	oldYes := cmdutil.Yes
 	cmdutil.Yes = false
 	defer func() { cmdutil.Yes = oldYes }()
@@ -517,7 +537,6 @@ func TestMigrationReadAndVerifyNeedNoConfirm(t *testing.T) {
 		{"+list", nil},
 		{"+get", map[string]string{"id": "9"}},
 		{"+repos", map[string]string{"campaign-id": "4"}},
-		{"+verify", map[string]string{"campaign-id": "4"}},
 		{"+runs", map[string]string{"campaign-id": "4"}},
 		{"+parity", map[string]string{"repo-id": "8"}},
 		{"+waivers", map[string]string{"repo-id": "8"}},
@@ -537,4 +556,27 @@ func TestMigrationReadAndVerifyNeedNoConfirm(t *testing.T) {
 			assert.Equal(t, 1, got.hits)
 		})
 	}
+}
+
+// TestMigrationCreateValidatesProjectBeforeConfirm --project-id 校验必须先于确认闸门:
+// 非法 project-id 即使未加 --yes 也应直接报参数错误,而不是先弹确认。
+func TestMigrationCreateValidatesProjectBeforeConfirm(t *testing.T) {
+	oldYes := cmdutil.Yes
+	cmdutil.Yes = false
+	defer func() { cmdutil.Yes = oldYes }()
+
+	srv, got := newMigrationServer(t)
+	c := client.New(srv.URL, "test-key")
+	cmd := migrationSubCmd(t, "+create")
+	for k, v := range map[string]string{
+		"name": "c", "source-platform-id": "1", "target-platform-id": "2",
+		"callback-url": "https://example.com/cb", "project-id": "bad",
+	} {
+		require.NoError(t, cmd.Flags().Set(k, v))
+	}
+	env, err := migrationCreate(c, &config.Config{}, cmd, nil)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "--project-id")
+	assert.Nil(t, env, "参数校验失败不应返回确认信封")
+	assert.Equal(t, 0, got.hits)
 }

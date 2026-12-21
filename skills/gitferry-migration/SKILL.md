@@ -36,7 +36,7 @@ metadata:
 | **仓库对**（migration repo） | 活动内的一个 `源仓库 key → 目标 owner/name`；prepare 自动建目标仓并绑定托管同步任务 |
 | **阶段**（phase） | `prepare` / `dual_write` / `verifying` / `cutover` / `completed` / `rolled_back` / `failed` |
 | **Parity** | 一致性报告：Git refs（分支/tag/默认分支）+ 各元数据类型对齐 + 映射完整性 |
-| **豁免**（waiver） | 对**保真边界类**失败的显式人工豁免（必填原因；写审计）；数据丢失类不可豁免 |
+| **豁免**（waiver） | 对 Parity **阻塞项**（fail）中可豁免类别的显式人工豁免（fail→warn；必填原因；写审计）；`mapping`/`iid`/`refs` 不可豁免 |
 | **运行记录**（run） | 每次 preflight/seed_git/seed_meta/sweep/verify/cutover/rollback 的摘要与错误 |
 
 **元数据类型**（`--metadata-types` 逗号分隔；空 = 仅 Git 双写）：
@@ -63,7 +63,7 @@ prepare ──(全部仓库对预检+种子成功)──▶ dual_write ──(ve
 | 阶段 | 含义 | 允许动作 |
 |---|---|---|
 | `prepare` | 活动初始态；可添加仓库对 | `add-repo`、`prepare`（可重入）、`rollback` |
-| `dual_write` | Git/元数据持续从源收敛到目标；目标成员只读 | `verify`、`rollback`（`prepare` 不再可用） |
+| `dual_write` | Git/元数据持续从源收敛到目标；已映射的源仓成员在目标侧只读 | `verify`（写，需 `--yes`）、`rollback`（`prepare` 不再可用） |
 | `verifying` | Parity 已通过，等待切换；源仍可写，新事件继续应用 | `verify`（复跑）、`cutover`、`rollback` |
 | `cutover` | 冻结源仓、最终追平、最终门禁、启用目标；失败自动回滚 | `rollback` / 自动恢复 |
 | `completed` | 终态只读：目标已可写，源仓保持 archived，托管任务已禁用、webhook/规则已清理 | 只读 |
@@ -102,14 +102,15 @@ gitferry migration +prepare --campaign-id 4 --yes --format json
 # ⑤ 观察双写/回扫（只看）
 gitferry migration +runs --campaign-id 4 --repo-id 8 --format json
 
-# ⑥ 一致性校验（进入 verifying；失败留在/回到 dual_write）
-gitferry migration +verify --campaign-id 4 --format json
+# ⑥ 一致性校验（写，需 --yes；通过进入 verifying，失败留在/回到 dual_write）
+gitferry migration +verify --campaign-id 4 --yes --format json
 gitferry migration +parity --repo-id 8 --format json
 
-# ⑦ 保真边界项豁免（可选，写）
+# ⑦ 阻塞项豁免（可选，写；只对 blocking 的 fail 项，unsupported 警告不能/无需豁免）
+# blocking 行形如 "release/gitlab/src/app:v2.0.0: title source=... target=..."
 gitferry migration +waiver-add --repo-id 8 \
-  --category unsupported --key "gitlab/src/app:release_assets/v2.0.0" \
-  --reason "附件由发布同学手工补传" --yes --format json
+  --category release --key "gitlab/src/app:v2.0.0" \
+  --reason "v2.0.0 标题差异已与发布负责人确认可接受" --yes --format json
 gitferry migration +waivers --repo-id 8 --format json
 
 # ⑧ 切换（危险：归档源仓并启用目标仓，必须用户确认后加 --yes）
@@ -133,7 +134,7 @@ gitferry migration +rollback --campaign-id 4 --reason "窗口取消，回退双�
 3. **托管同步任务** `mig-<campaignID>-<repoID>`：`SyncMode=all`、`* → *`、定时兜底 `*/10 * * * *`、tags/submodules/prune/force；请求 `wiki_page` 时启用 `SyncWiki`。
 4. **接线**：源仓注册迁移 webhook（push/tag_push/issues/merge_requests/note）+ 触发规则 `migration:<campaignKey>`。
 5. **Git 种子**：立即全量同步；对齐目标默认分支。
-6. **元数据种子**（仅当请求了 `metadata_types`）：按依赖顺序 `labels → milestones → issues+评论 → MRs+评论 → releases → settings → protected_branch → members`；`pending` 映射先写后建，支持崩溃续跑、重试幂等。
+6. **元数据种子**（仅当请求了 `metadata_types`）：按依赖顺序 `labels → milestones → issues 与 MRs 按源 IID 升序交错创建（含各自评论/备注） → releases → settings → protected_branch → members`；`pending` 映射先写后建，支持崩溃续跑、重试幂等。
 7. 成功后仓库对/活动进入 `dual_write`；失败项写入报告，活动保持 `prepare` 可重试。
 
 ### 双写期（`dual_write`）观察面
@@ -142,12 +143,13 @@ gitferry migration +rollback --campaign-id 4 --reason "窗口取消，回退双�
 - **元数据**：`issue.*` / `cr.*` / `comment.*` 事件入 `migration_event_jobs` 队列，后台 worker 按源快照权威回查收敛（重复/乱序安全）；非系统备注才入队。
 - **周期回扫**：默认每 300 秒按仓库对全量对比收敛，补齐丢失事件、删除传播与设置/成员变化；目标侧人工旁路改动会被源覆盖并记 `target_drift` 告警。
 - **删除传播**：默认跟源（issue/MR 关闭，评论/备注与 release 删除，Git 分支/tag 由任务 prune/tag 同步跟随）；label/milestone/protection/member 源缺失仅告警、不自动删除。
-- **目标只读**：双写期目标成员被统一降为只读（`read`/Reporter）；目标仓不接受人工写入（即使有管理员旁路也会被 Parity 发现并覆盖/告警）。
+- **目标只读**：双写期已映射的源仓成员在目标侧被统一降为只读（`read`/Reporter）；目标仓不接受人工写入（即使有管理员旁路也会被 Parity 发现并覆盖/告警）。
 - 查询记录：`+runs` 看历史（`preflight/seed_git/seed_meta/sweep/verify/cutover/rollback` 及错误），`+repos` 看逐仓 `state`、`sync_task_key`、`target_writable`、`last_error`、`parity_checked_at`。
 
 ### `+verify` 与 Parity
 
-`+verify` 执行完整 Parity（Git refs + 按 policy 请求的元数据 + 映射完整性），把逐仓报告落库并合并：
+`+verify` 执行完整 Parity（Git refs + 按 policy 请求的元数据 + 映射完整性），把逐仓报告落库并合并；
+它是写操作（会更新阶段与报告），默认需确认（脚本加 `--yes`）。
 全部通过 → 活动进入 `verifying`；失败 → 留在/退回 `dual_write`，报告列出 `blocking` / `warnings` / `unsupported`。
 `+parity --repo-id` 读取**最近一次**落库报告（没跑过 verify 会报 `no parity report recorded yet`）。
 
@@ -164,20 +166,25 @@ gitferry migration +rollback --campaign-id 4 --reason "窗口取消，回退双�
 
 ### 豁免（waivers）
 
-只允许豁免**保真边界类**失败；`mapping`、`iid`、`refs` 三类**禁止豁免**（服务端直接拒绝）。
-`key` 必须与报告里的检查 key **完全一致**（含 `<source_repo_key>:` 前缀），例如：
+豁免只作用于报告里的**阻塞项（`CheckFail`，出现在 `blocking` 列表）**：把 `fail` 转为 `warn` 并重算 `passed`。
+`mapping`、`iid`、`refs` 三类**禁止豁免**（服务端直接拒绝）。
+**`unsupported` 类别下的检查是 `warn`/`skip`，只会进 `warnings`/`unsupported`，从不进入 `blocking`；对它登记豁免是 no-op（不会生效），不需要也不应该这样做。**
+
+`category` 与 `key` 必须取自 `blocking` 行（行格式 `<category>/<key>: <detail>`，key 含 `<source_repo_key>:` 前缀），例如
+`release/gitlab/src/app:v2.0.0: title source="v2.0.0" target="Release 2.0.0"` → `--category release --key "gitlab/src/app:v2.0.0"`：
 
 ```bash
-# 查看失败项的实际 category/key（+parity 的 blocking 行形如 "unsupported/<source_repo_key>:release_assets/v2.0.0: ..."）
+# 查看 blocking 项：每条形如 "<category>/<source_repo_key>:<check key>: <detail>"
 gitferry migration +parity --repo-id 8 --format json
 
+# 取 blocking 行斜杠前的 category 与冒号前的完整 key（含 <source_repo_key> 前缀）
 gitferry migration +waiver-add --repo-id 8 \
-  --category unsupported \
-  --key "gitlab/src/app:release_assets/v2.0.0" \
-  --reason "附件由发布同学手工补传" --yes --format json
+  --category release \
+  --key "gitlab/src/app:v2.0.0" \
+  --reason "v2.0.0 标题差异已与发布负责人确认可接受" --yes --format json
 
 gitferry migration +waiver-delete --repo-id 8 \
-  --category unsupported --key "gitlab/src/app:release_assets/v2.0.0" --yes --format json
+  --category release --key "gitlab/src/app:v2.0.0" --yes --format json
 ```
 
 同一 `(repo_id, category, key)` 重复登记为 upsert（更新原因/操作人）。豁免在后续 Verify 与 cutover 最终门禁中同样生效。
@@ -213,7 +220,7 @@ M2（元数据种子/事件/回扫/删除传播/Parity/豁免/成员角色恢复
 - 不做用户/权限的逐人实时等价；`member_map` 未暴露在 `+create` 接口，未映射/目标不存在的成员会被跳过并在报告列出。
 - `seed_strategy` 只有 `api_replay`；`gitlab_native_import` 不可用。
 
-**保真边界（进报告 `unsupported`/`warnings`，不静默）**：
+**保真边界（如实告知、不静默；具体见 Parity 报告与运行摘要的 `warnings`/`unsupported`/降级记录）**：
 
 | 对象 | 保真说明 |
 |---|---|
@@ -222,8 +229,8 @@ M2（元数据种子/事件/回扫/删除传播/Parity/豁免/成员角色恢复
 | MR | **draft 状态不镜像**：降级为普通非草稿 MR，并报 `draft/<iid>`；approvals/reviewers/resolved 状态不复制；merged 源 MR 在目标映射为 closed + 镜像说明备注（不重放合并提交，分支内容由 Git 同步保证） |
 | Release | tag/title/body 对齐；**Release 附件（assets）不复制**，报告列出缺失清单（`release_assets/<tag>`） |
 | Wiki | 不走 Wiki API，而是托管同步任务开启 `SyncWiki` 做 **Git wiki 仓同步**；Parity 只校验 `sync_wiki` 已启用，**不逐页比对 refs**（`unsupported/wiki/refs`），页面附件随 git 复制 |
-| 成员 | 双写期目标成员统一**只读（read/Reporter）**；cutover 时按成员映射恢复为源仓实时权限（write/admin/read）；未映射或目标不存在的成员跳过并报告 |
-| IID | Issue/MR 按源 IID 升序交错创建以尽量保持 `#123`/`!123` 引用有效；无法对齐时报告 `iid_mismatch` 并**阻塞 cutover**（不可豁免） |
+| 成员 | 双写期已映射的源仓成员在目标侧统一**只读（read/Reporter）**；cutover 时按成员映射恢复为源仓实时权限（write/admin/read）；未映射或目标不存在的成员跳过并报告 |
+| IID | Issue/MR 按源 IID 升序交错创建以尽量保持 `#123`/`!123` 引用有效；无法对齐时 Parity 报 `iid` 类别 fail（`detail` 为 `source iid=… target iid=…`）并**阻塞 cutover**（不可豁免） |
 | 项目设置/保护分支 | 仅 SDK 可表达字段；无法表达的高级规则报告 |
 | 目标只读 | 依赖 GitLab 权限模型；管理员旁路修改可被 Parity 检测/覆盖，但不承诺防恶意管理员 |
 
@@ -232,7 +239,7 @@ M2（元数据种子/事件/回扫/删除传播/Parity/豁免/成员角色恢复
 1. **`+cutover` 会归档源仓并启用目标仓**——破坏性 + 对外可见；必须用户明确确认后才执行（脚本加 `--yes`）。
 2. **`+rollback` 会解冻源仓、删 webhook/禁用托管任务、终止活动**——需用户确认。
 3. **`+prepare` 会在目标建仓、注册源仓 webhook、全量种子并写目标元数据**——需用户确认；且要求源 GitLab 能回调 `callback_url`。
-4. `+create` / `+add-repo` / `+waiver-add` / `+waiver-delete` 为写操作，默认需确认，脚本场景统一 `--yes`。
+4. `+create` / `+add-repo` / `+prepare` / `+verify` / `+waiver-add` / `+waiver-delete` 为写操作，默认需确认，脚本场景统一 `--yes`；只读命令（`+list` / `+get` / `+repos` / `+runs` / `+parity` / `+waivers`）无需确认。
 5. 不猜测 `campaign_id` / `repo_id`：先 `+list` / `+repos` 取真实 ID。
 6. 报告里的 `blocking` 项不要用豁免绕过：`mapping`/`iid`/`refs` 不允许豁免，必须修复源头（补扫/重试/修映射或重新种子）。
 7. 凭据：API Key 用 `GITFERRY_TOKEN` 环境变量或配置，不写进命令行/日志。
@@ -242,19 +249,19 @@ M2（元数据种子/事件/回扫/删除传播/Parity/豁免/成员角色恢复
 | 现象 | 原因 | 处理 |
 |---|---|---|
 | `create` 报 platform 必须是 GitLab / 不同实例 | 首期只支持跨实例 GitLab → GitLab | 检查 `platform +list` 的 type 与实例 URL |
-| `prepare` 报 `callback_url is required` | 建活动时没填回调地址 | 重建活动（策略进入双写后不可改） |
+| `prepare` 报 `policy.callback_url is required` | 建活动时未填回调地址（CLI `+create` 强制要求 `--callback-url`；raw API 可建出空值） | 重建活动（策略进入双写后不可改） |
 | `prepare` 报目标仓非空 | 目标 owner/name 已存在且有分支 | 换目标路径，或确认空仓后重试 |
 | `prepare` 报 `target repo is not empty` 重试仍失败 | 首次部分失败后目标已有分支 | 确认目标空仓/清空后重试；已部分种子时按映射续跑 |
 | `add-repo` 报 `repos can only be added while campaign phase=prepare` | 已进入 `dual_write` | 无法再加仓；需新活动 |
 | `add-repo` 报源仓已绑定其他非终态活动 | 映射身份键全局唯一，同一源仓不能同时属于两个活动 | 结束/回滚旧活动或换源仓 |
-| `verify` 报 `no parity report recorded yet`（+parity） | 还没跑过 `+verify` | 先 `gitferry migration +verify --campaign-id <ID>` |
-| `verify` 失败但 `blocking` 只有保真项 | 仅保真边界项失败 | 核对报告后按需登记豁免（`+waiver-add`）再复跑 verify |
+| `+parity` 报 `no parity report recorded yet` | 还没跑过 `+verify`（该命令只读最近一次落库报告） | 先 `gitferry migration +verify --campaign-id <ID> --yes` |
+| `verify` 失败且 `blocking` 仅含可豁免类别（非 `mapping`/`iid`/`refs`） | 保真/语义差异（如 `release`、`member`、`issue`、`label`） | 用 `blocking` 行的 `category`/`key` 登记豁免（`+waiver-add`），再 `+verify --yes` 复跑 |
 | `verify` 失败含 `mapping`/`iid`/`refs` | 数据未收敛或目标有旁路写入 | **不能豁免**；等 sweep/重试收敛、检查目标是否被人工改动，再复跑 |
-| 豁免登记后仍阻塞 | `key` 没带 `<source_repo_key>:` 前缀或拼写不一致 | 用 `+parity` 的原始 key（category/key 一一对应） |
-| `cutover` 报 `requires phase=verifying` | 没通过 verify 或活动在其他阶段 | 先 `+verify` 到 `verifying` |
+| 豁免登记后仍阻塞 | `category`/`key` 未按 `blocking` 行原值填写（少了 `<source_repo_key>:` 前缀、拼写不一致，或对 `unsupported` 警告登记） | 用 `+parity` 的 `blocking` 行取 `category` 与完整 `key`（如 `release` + `gitlab/src/app:v2.0.0`） |
+| `cutover` 报 `requires phase=verifying` | 没通过 verify 或活动在其他阶段 | 先 `+verify --yes` 到 `verifying` |
 | `cutover` 失败且活动回 `dual_write` | 冻结后最终门禁/追平/成员恢复失败，已自动回滚 | 看 `+runs` 的 `cutover` 错误与最新 `+parity`，修复后重新 verify → cutover |
 | 活动 `failed` | 自动回滚（解冻/补偿）也失败 | 立即人工检查源/目标两侧状态（源是否仍归档、目标是否只读），再决定 `+rollback` 或手工恢复 |
-| 目标成员看不到写权限 | 双写期正常：成员被强制只读 | 等 cutover 恢复角色；未映射成员需 `member_map`/同名目标用户 |
+| 目标成员看不到写权限 | 双写期正常：已映射的源仓成员在目标侧被强制只读 | 等 cutover 恢复角色；未映射成员需 `member_map`/同名目标用户 |
 | 目标侧 Release 少附件 / 缺系统备注 / MR 非 draft | 已知保真边界 | 如实告知用户并按报告豁免或手工补 |
 
 ## 7. REST API 对照（raw API / curl）
@@ -282,7 +289,7 @@ M2（元数据种子/事件/回扫/删除传播/Parity/豁免/成员角色恢复
 ```bash
 # 示例：用 CLI 的 raw api 调用（或直接 curl 带 X-API-Key）
 gitferry api GET /api/v1/migrations --format json
-gitferry api POST /api/v1/migration/verify '{"campaign_id":4}' --format json
+gitferry api POST /api/v1/migration/verify --body '{"campaign_id":4}' --format json
 
 curl -sS -H "X-API-Key: $GITFERRY_TOKEN" \
   "$GITFERRY_BASE_URL/api/v1/migration/parity?repo_id=8"

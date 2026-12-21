@@ -33,8 +33,8 @@ func newMigrationCmd() *cobra.Command {
 			"旧仓是唯一写入入口,新仓在双写期只读跟随;切换前做一致性门禁,失败可回滚。\n" +
 			"阶段:prepare → dual_write → verifying → cutover → completed / rolled_back / failed。\n" +
 			"标准流程:create → add-repo → prepare → 观察双写/回扫 → verify → cutover。\n" +
-			"写操作(create/add-repo/prepare/waiver-*/rollback)与危险操作(cutover)\n" +
-			"需要 --yes 跳过确认(脚本/Agent 场景)。",
+			"写操作(create/add-repo/prepare/verify/waiver-*/rollback)与危险操作(cutover)\n" +
+			"需要 --yes 跳过确认(脚本/Agent 场景);+list/+get/+repos/+runs/+parity/+waivers 为只读。",
 	}
 	cmd.AddCommand(
 		mig("+list", "列出搬迁活动", migrationList, migFlagProjectID),
@@ -83,7 +83,7 @@ func mig(name, short string, fn runFunc, allowed []string) *cobra.Command {
 	f.String("metadata-types", "", "元数据类型,逗号分隔(可空=仅 Git 双写):label,milestone,issue,issue_comment,pull_request,cr_comment,release,wiki_page,protected_branch,member,setting")
 	f.String("seed-strategy", "api_replay", "种子策略(默认 api_replay)")
 	f.String("reason", "", "原因(rollback/豁免,审计用)")
-	f.String("category", "", "豁免类别(如 unsupported/member/release 等;mapping/iid/refs 不可豁免)")
+	f.String("category", "", "豁免类别(取 +parity 的 blocking 项 category,如 release/member/issue/label 等;mapping/iid/refs 不可豁免)")
 	f.String("key", "", "豁免对象 key(与 category 一起定位)")
 	return cmd
 }
@@ -175,6 +175,10 @@ func migrationCreate(c *client.Client, _ *config.Config, cmd *cobra.Command, _ [
 		metadataTypes = []string{}
 	}
 	seedStrategy := strings.TrimSpace(flagOr(cmd, "seed-strategy", "api_replay"))
+	projectID, hasProjectID, err := migUintFlag(cmd, "project-id", false)
+	if err != nil {
+		return nil, err
+	}
 	if denied := confirmDanger("创建搬迁活动 " + name); denied != nil {
 		return denied, nil
 	}
@@ -187,9 +191,7 @@ func migrationCreate(c *client.Client, _ *config.Config, cmd *cobra.Command, _ [
 		"metadata_types":     metadataTypes,
 		"seed_strategy":      seedStrategy,
 	}
-	if projectID, ok, perr := migUintFlag(cmd, "project-id", false); perr != nil {
-		return nil, perr
-	} else if ok {
+	if hasProjectID {
 		body["project_id"] = projectID
 	}
 	return c.Post("/api/v1/migration/create", body)
@@ -252,6 +254,9 @@ func migrationVerify(c *client.Client, _ *config.Config, cmd *cobra.Command, _ [
 	campaignID, _, err := migUintFlag(cmd, "campaign-id", true)
 	if err != nil {
 		return nil, err
+	}
+	if denied := confirmDanger("对搬迁活动 " + strconv.FormatUint(campaignID, 10) + " 执行 verify(重算一致性并更新活动/仓库阶段与报告)"); denied != nil {
+		return denied, nil
 	}
 	return c.Post("/api/v1/migration/verify", map[string]any{"campaign_id": campaignID})
 }
