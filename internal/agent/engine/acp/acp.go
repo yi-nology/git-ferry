@@ -536,11 +536,13 @@ func (e *Engine) handlePermission(proc *sessionProc, m *rpcMessage) {
 		Tool:         title,
 		Options:      opts,
 	})
+	waitTimer := time.NewTimer(5 * time.Minute)
+	defer waitTimer.Stop()
 	select {
 	case optID := <-item.ch:
 		e.auditCall(auditActionPermission, title, optID)
 		_ = item.respond(optID)
-	case <-time.After(5 * time.Minute):
+	case <-waitTimer.C:
 		e.perms.remove(reqID)
 		_ = proc.client.respond(m.ID, map[string]any{"outcome": map[string]any{"outcome": "cancelled"}})
 	}

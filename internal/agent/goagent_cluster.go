@@ -665,6 +665,8 @@ func (e *clusterEngine) consumeRun(ctx context.Context, sess engine.Session, sin
 	var deltaCursor int64
 	deadline := time.Now().Add(clusterRunTimeout)
 	st := &clusterRunState{}
+	pollTimer := time.NewTimer(clusterPollInterval)
+	defer pollTimer.Stop()
 	for {
 		if ctx.Err() != nil {
 			// 消费方断开:静默收敛(事件面是真相,快照已持久化)。
@@ -698,7 +700,8 @@ func (e *clusterEngine) consumeRun(ctx context.Context, sess engine.Session, sin
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(clusterPollInterval):
+		case <-pollTimer.C:
+			pollTimer.Reset(clusterPollInterval)
 		}
 	}
 }
