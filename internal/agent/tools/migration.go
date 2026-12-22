@@ -42,6 +42,9 @@ func marshalObjectWith(v any, extra map[string]any) string {
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return errJSON("结果序列化失败", err)
 	}
+	if out == nil {
+		out = map[string]any{}
+	}
 	for k, val := range extra {
 		out[k] = val
 	}
@@ -261,11 +264,16 @@ func (r *Registry) addMigrationRepo(ctx context.Context, in migrationAddRepoInpu
 		return errJSON("解析搬迁活动项目归属失败", err), nil
 	}
 	// 跨项目引用守卫(与 HTTP requireRepoWrite 同口径):持有活动项目写权限,
-	// 不得把别的项目的源仓库拉进搬迁。
-	if src, serr := r.svc.GetRepo(ctx, sourceRepoKey); serr == nil && src != nil {
-		if werr := r.requireProjectWrite(ctx, "migration_add_repo", src.ProjectID); werr != nil {
-			return failedJSON(werr.Error()), nil
+	// 不得把别的项目的源仓库拉进搬迁;源仓库读取失败必须 fail-closed,不得放行确认。
+	src, serr := r.svc.GetRepo(ctx, sourceRepoKey)
+	if serr != nil || src == nil {
+		if serr != nil {
+			return failedJSON("源仓库不存在或读取失败: " + serr.Error()), nil
 		}
+		return failedJSON("源仓库不存在: " + sourceRepoKey), nil
+	}
+	if werr := r.requireProjectWrite(ctx, "migration_add_repo", src.ProjectID); werr != nil {
+		return failedJSON(werr.Error()), nil
 	}
 	return r.dangerGuardProject(ctx, "migration_add_repo", marshalJSON(in), projectID, func(ctx context.Context, args string) (string, error) {
 		var in migrationAddRepoInput
@@ -297,6 +305,14 @@ type migrationCampaignRef struct {
 	CampaignID uint `json:"campaign_id" jsonschema:"搬迁活动 ID"`
 }
 
+// reportStatus 把报告布尔结果映射为工具状态:未通过/未完成不得伪装 status=ok。
+func reportStatus(ok bool) string {
+	if ok {
+		return "ok"
+	}
+	return "failed"
+}
+
 func (r *Registry) prepareMigration(ctx context.Context, in migrationCampaignRef) (string, error) {
 	if in.CampaignID == 0 {
 		return failedJSON("campaign_id 必填"), nil
@@ -315,7 +331,7 @@ func (r *Registry) prepareMigration(ctx context.Context, in migrationCampaignRef
 		if err != nil {
 			return failedJSON("执行搬迁 prepare 失败: " + err.Error()), nil
 		}
-		return marshalObjectWith(rep, map[string]any{"status": "ok"}), nil
+		return marshalObjectWith(rep, map[string]any{"status": reportStatus(rep.Passed)}), nil
 	})
 }
 
@@ -336,7 +352,7 @@ func (r *Registry) verifyMigration(ctx context.Context, in migrationCampaignRef)
 		if err != nil {
 			return failedJSON("执行搬迁一致性校验失败: " + err.Error()), nil
 		}
-		return marshalObjectWith(rep, map[string]any{"status": "ok"}), nil
+		return marshalObjectWith(rep, map[string]any{"status": reportStatus(rep.Passed)}), nil
 	})
 }
 
@@ -359,7 +375,7 @@ func (r *Registry) cutoverMigration(ctx context.Context, in migrationCampaignRef
 		if err != nil {
 			return failedJSON("执行搬迁 cutover 失败: " + err.Error()), nil
 		}
-		return marshalObjectWith(rep, map[string]any{"status": "ok"}), nil
+		return marshalObjectWith(rep, map[string]any{"status": reportStatus(rep.Completed)}), nil
 	})
 }
 

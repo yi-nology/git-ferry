@@ -302,6 +302,7 @@ func TestMigrationCreate_ValidationAndConfirm(t *testing.T) {
 func TestMigrationAddRepo_ValidationAndConfirm(t *testing.T) {
 	m := toolstest.NewMock()
 	m.MigrationCampaigns = []*corebridge.MigrationCampaign{{ID: 1, ProjectID: 2, Key: "mig-a"}}
+	m.Repos = []*corebridge.Repo{{Key: "src/app", ProjectID: 2}, {Key: "src/dup", ProjectID: 2}}
 	reg := NewRegistry(m)
 	sc := &fakeScope{}
 	ctx := adminMigrationCtx(sc)
@@ -348,6 +349,21 @@ func TestMigrationAddRepo_ValidationAndConfirm(t *testing.T) {
 	assert.Contains(t, out, "already exists")
 }
 
+func TestMigrationAddRepo_UnknownSourceRepoFailsClosed(t *testing.T) {
+	m := toolstest.NewMock()
+	m.MigrationCampaigns = []*corebridge.MigrationCampaign{{ID: 1, ProjectID: 2}}
+	reg := NewRegistry(m)
+	sc := &fakeScope{}
+	ctx := adminMigrationCtx(sc)
+	out, err := reg.ByName("migration_add_repo").InvokableRun(ctx,
+		`{"campaign_id":1,"source_repo_key":"src/missing","target_owner":"dst","target_name":"app"}`)
+	require.NoError(t, err)
+	assert.Contains(t, out, `"status":"failed"`)
+	assert.Contains(t, out, "源仓库不存在")
+	assert.False(t, sc.pendingSet, "未知源仓库应在确认前被拒绝")
+	assert.Nil(t, m.MigrationAddRepoReq)
+}
+
 func TestMigrationPrepareVerify_ConfirmAndReport(t *testing.T) {
 	m := toolstest.NewMock()
 	m.MigrationCampaigns = []*corebridge.MigrationCampaign{{ID: 1, ProjectID: 2}}
@@ -391,6 +407,16 @@ func TestMigrationPrepareVerify_ConfirmAndReport(t *testing.T) {
 	assert.Contains(t, out, `"passed":true`)
 	assert.Contains(t, out, `"checks"`)
 	assert.True(t, m.MigrationVerifyCalled)
+
+	// 报告失败时 status 必须反映失败,不能伪装 ok。
+	m.MigrationPrepareReport = &coremigration.PrepareReport{CampaignID: 1, Passed: false}
+	argsFail := `{"campaign_id":2}`
+	m.MigrationCampaigns = append(m.MigrationCampaigns, &corebridge.MigrationCampaign{ID: 2, ProjectID: 2})
+	sc.MarkConsumed("migration_prepare", argsFail)
+	out, err = reg.ByName("migration_prepare").InvokableRun(ctx, argsFail)
+	require.NoError(t, err)
+	assert.Contains(t, out, `"status":"failed"`)
+	assert.Contains(t, out, `"passed":false`)
 
 	// 缺 campaign_id → 参数错误且不弹确认。
 	out, err = reg.ByName("migration_prepare").InvokableRun(adminMigrationCtx(&fakeScope{}), `{}`)
