@@ -229,7 +229,8 @@ function resetApiUrl() {
   const preset = PLATFORM_PRESETS[formData.type]
   if (!preset) return
   const instance = formData.instance_url || preset.defaultInstance
-  formData.url = `https://${instance}${preset.apiPath}`
+  const protocol = instance.startsWith('http') ? '' : 'https://'
+  formData.url = `${protocol}${instance}${preset.apiPath}`
   urlTip.value = preset.urlTip
 }
 
