@@ -2,6 +2,26 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.39.0] - 2026-12-22
+
+### Improved
+
+- **搬迁前端健壮性**：详情页刷新瞬时失败保留已加载活动（页面不清空）；
+  添加仓库对选择器按活动所属项目过滤并只展示 GitLab 仓库、显式 `limit: 500`；
+  切换源仓库时跟踪自动回填值（仅空值或仍为自动值时更新，不覆盖用户手改）；
+  活动列表显式 `limit: 500` 避免默认分页截断。
+- **MCP 搬迁工具口径**：`migration_add_repo` 源仓库读取失败改为 fail-closed 拒绝
+  （不进入确认链路）；`migration_prepare/verify/cutover` 的 `status` 按报告
+  `passed`/`completed` 如实返回 `ok`/`failed`；`marshalObjectWith` 增加 nil map 防护。
+- **OpenAPI/IDL 响应契约补全**：`MigrationCampaignInfo` / `MigrationRunInfo` /
+  `MigrationRepoInfo`（含 `parity` / watermark / 时间字段）与 Prepare/Verify/Cutover/
+  Parity 报告嵌套 DTO 全量展开，双份 OpenAPI 重新生成。
+- 壳层配套 `git-ferry-core v0.87.0`（sweep 目标漂移告警）；设计文档状态同步为已发布。
+
+### Changed
+
+- **部署清单**：`deploy/k8s/gitferry.yaml` 镜像钉 `ghcr.io/yi-nology/git-ferry:3.39.0`。
+
 ## [v3.38.0] - 2026-12-22
 
 ### Changed

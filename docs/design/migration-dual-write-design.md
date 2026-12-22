@@ -1,9 +1,9 @@
 # 仓库搬迁双写：跨实例 GitLab 迁移设计
 
-> 2026-12-21 · 状态：M2/M3 已实现（待发版）
+> 2026-12-22 · 状态：M1/M2/M3 已发布（SDK v1.20.0 / core v0.87.0 / 壳 v3.39.0）
 > 形态：git-ferry 新增「搬迁活动（Migration）」编排域 —— git-ferry-core 扩展 + 壳层 API/前端/CLI
 > 首期场景：GitLab 跨实例搬迁（旧实例 → 新实例），旧仓唯一可写、新仓只读跟随
-> 发布链路（待发版）：`go-git-platform v1.18.0`（`IssueComment.System`）→ `git-ferry-core v0.85.0` → `git-ferry v3.37.0`
+> 发布链路（已发布）：`go-git-platform v1.20.0` → `git-ferry-core v0.87.0` → `git-ferry v3.39.0`
 
 ---
 
@@ -584,7 +584,7 @@ API Key scope 与 RBAC 沿用现有项目作用域（manage 才能写，readonly
 
 ## 18. 实现状态与偏差（2026-12-21）
 
-> 状态：M1/M2/M3 已实现（待发版）。发布顺序：`go-git-platform v1.18.0` → `git-ferry-core v0.85.0` → `git-ferry v3.37.0`（壳 `go.mod` 仍钉旧版，发布时由 controller 升级并切 `GOWORK=off` 校验）。
+> 状态：M1/M2/M3 已发布。当前发布链路：`go-git-platform v1.20.0` → `git-ferry-core v0.87.0` → `git-ferry v3.39.0`（三仓 `go.mod` 已钉最新并完成 `GOWORK=off` 校验）。
 
 ### 18.1 已交付范围
 
@@ -609,6 +609,6 @@ API Key scope 与 RBAC 沿用现有项目作用域（manage 才能写，readonly
 | 豁免 | 仅 `fail → warn`（`detail` 前缀 `waived: <reason>;`），检查 key 带 `<source_repo_key>:` 前缀；`mapping` / `iid` / `refs` 类别永远不可豁免（登记拒绝，应用时防御性跳过）。`policy.allow_waivers` 已建模并展示，但登记/应用路径当前未强制该开关（默认 `true`）。 |
 | Outbox | `migration.parity_passed` / `migration.parity_failed` / `migration.drift` 仅落 `outbox_events`（`TaskKey="migration:<campaign_key>"`、`RunID=0`）；core outbox 分发器尚无迁移主题分支、壳层通知渠道未接线，事件行保留待后续消费者接入。sweep 仅在 drift `warnings > 0` 时发 `migration.drift`，degraded 说明单独计数不触发漂移事件。 |
 | 目标 IID | Parity 对 issue/MR 映射行做源/目标编号数值相等检查（类别 `iid`，不可豁免），不一致阻塞 cutover；不自动改写交叉引用。 |
-| 目标漂移告警 | sweep 会按源覆盖目标侧人工改动并在删除传播/目标多余评论或备注时产出 `target_drift`/`source_missing` 告警；对已映射对象的标题/正文/标签/设置等普通字段漂移当前直接修复并计数，不单独产出 `target_drift` 告警行（Minor 遗留）。 |
+| 目标漂移告警 | sweep 对已映射对象（label / milestone / issue / issue_comment / pull_request / cr_comment / release / protected_branch / member）在「源未变化但目标指纹/内容偏离」时产出 `target_drift <type>/<key>: ...` 告警并触发 `migration.drift` outbox，随后按源修复；删除传播/目标多余评论或备注继续产出 `target_drift`/`source_missing` 告警。项目设置（setting）普通字段漂移仍按源直接修复并计数，暂不单独产出告警行。 |
 | 托管任务标识 | 仓库对记录 `sync_task_key` 并在前端详情展示；任务列表页「由搬迁活动托管」标识未实现（无 `managed_by` 字段）。 |
 | 真实 E2E | 本环境无真实双 GitLab 实例，未执行真实跨实例 E2E 与故障注入；全链路由 fake 平台/metadata 自动化测试覆盖（prepare/种子 → verify → cutover/成员角色恢复 → 回滚，以及事件/回扫/worker/豁免分支），手工验收清单见 §15.2。 |

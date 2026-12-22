@@ -70,7 +70,7 @@ spec:
           # 钉明确版本 tag(不用 :latest):多节点各自缓存 :latest 且
           # IfNotPresent 不重拉 ⇒ 不同节点跑不同代镜像(实测:P1 修复前的
           # 旧 latest 缓存仍在某节点,rollout 后仍在服务)。
-          image: ghcr.io/yi-nology/git-ferry:3.38.0
+          image: ghcr.io/yi-nology/git-ferry:3.39.0
           imagePullPolicy: IfNotPresent
           resources:
             requests:
