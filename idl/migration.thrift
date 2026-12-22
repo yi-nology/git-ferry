@@ -11,7 +11,11 @@ struct MigrationCampaignInfo {
     7: i64 targetPlatformId (api.json="target_platform_id")
     8: string phase (api.json="phase")
     9: string policy (api.json="policy")
-    10: string createdAt (api.json="created_at")
+    10: string createdBy (api.json="created_by")
+    11: string startedAt (api.json="started_at")
+    12: string completedAt (api.json="completed_at")
+    13: string createdAt (api.json="created_at")
+    14: string updatedAt (api.json="updated_at")
 }
 
 struct ListMigrationsReq {
@@ -71,12 +75,40 @@ struct AddMigrationRepoResp {
     3: string targetRepoKey (api.json="target_repo_key")
 }
 
+struct MigrationParityCheckInfo {
+    1: string category (api.json="category")
+    2: string key (api.json="key")
+    3: string status (api.json="status")
+    4: string detail (api.json="detail")
+}
+
+struct MigrationParityReportInfo {
+    1: string generatedAt (api.json="generated_at")
+    2: bool stale (api.json="stale")
+    3: bool passed (api.json="passed")
+    4: list<MigrationParityCheckInfo> checks (api.json="checks")
+    5: list<string> blocking (api.json="blocking")
+    6: list<string> warnings (api.json="warnings")
+    7: list<string> unsupported (api.json="unsupported")
+}
+
 struct PrepareMigrationReq {
     1: i64 campaignId (api.json="campaign_id")
 }
 
+struct PrepareMigrationRepoInfo {
+    1: i64 repoId (api.json="repo_id")
+    2: string sourceRepoKey (api.json="source_repo_key")
+    3: string targetRepoKey (api.json="target_repo_key")
+    4: string seedTaskKey (api.json="seed_task_key")
+    5: bool seeded (api.json="seeded")
+    6: string error (api.json="error")
+}
+
 struct PrepareMigrationResp {
-    1: bool passed (api.json="passed")
+    1: i64 campaignId (api.json="campaign_id")
+    2: bool passed (api.json="passed")
+    3: list<PrepareMigrationRepoInfo> repos (api.json="repos")
 }
 
 struct VerifyMigrationReq {
@@ -84,15 +116,33 @@ struct VerifyMigrationReq {
 }
 
 struct VerifyMigrationResp {
-    1: bool passed (api.json="passed")
+    1: string generatedAt (api.json="generated_at")
+    2: bool stale (api.json="stale")
+    3: bool passed (api.json="passed")
+    4: list<MigrationParityCheckInfo> checks (api.json="checks")
+    5: list<string> blocking (api.json="blocking")
+    6: list<string> warnings (api.json="warnings")
+    7: list<string> unsupported (api.json="unsupported")
 }
 
 struct CutoverMigrationReq {
     1: i64 campaignId (api.json="campaign_id")
 }
 
+struct CutoverMigrationRepoInfo {
+    1: i64 repoId (api.json="repo_id")
+    2: string sourceRepoKey (api.json="source_repo_key")
+    3: string targetRepoKey (api.json="target_repo_key")
+    4: bool frozen (api.json="frozen")
+    5: MigrationParityReportInfo parity (api.json="parity")
+    6: bool targetWritable (api.json="target_writable")
+    7: string error (api.json="error")
+}
+
 struct CutoverMigrationResp {
-    1: bool completed (api.json="completed")
+    1: i64 campaignId (api.json="campaign_id")
+    2: bool completed (api.json="completed")
+    3: list<CutoverMigrationRepoInfo> repos (api.json="repos")
 }
 
 struct RollbackMigrationReq {
@@ -121,7 +171,10 @@ struct MigrationRunInfo {
     7: string summary (api.json="summary")
     8: string error (api.json="error")
     9: i64 durationMs (api.json="duration_ms")
-    10: string createdAt (api.json="created_at")
+    10: string startedAt (api.json="started_at")
+    11: string finishedAt (api.json="finished_at")
+    12: string createdAt (api.json="created_at")
+    13: string updatedAt (api.json="updated_at")
 }
 
 struct ListMigrationRunsResp {
@@ -134,7 +187,13 @@ struct GetMigrationParityReq {
 }
 
 struct GetMigrationParityResp {
-    1: bool passed (api.json="passed")
+    1: string generatedAt (api.json="generated_at")
+    2: bool stale (api.json="stale")
+    3: bool passed (api.json="passed")
+    4: list<MigrationParityCheckInfo> checks (api.json="checks")
+    5: list<string> blocking (api.json="blocking")
+    6: list<string> warnings (api.json="warnings")
+    7: list<string> unsupported (api.json="unsupported")
 }
 
 struct ListMigrationReposReq {
@@ -150,11 +209,18 @@ struct MigrationRepoInfo {
     6: string targetName (api.json="target_name")
     7: string state (api.json="state")
     8: string syncTaskKey (api.json="sync_task_key")
-    9: i64 sourceWebhookId (api.json="source_webhook_id")
-    10: bool targetWritable (api.json="target_writable")
-    11: string sourceFrozenAt (api.json="source_frozen_at")
-    12: string lastError (api.json="last_error")
-    13: string parityCheckedAt (api.json="parity_checked_at")
+    9: string wikiSyncTaskKey (api.json="wiki_sync_task_key")
+    10: i64 sourceWebhookId (api.json="source_webhook_id")
+    11: string seedStrategyUsed (api.json="seed_strategy_used")
+    12: string metadataWatermark (api.json="metadata_watermark")
+    13: i64 eventWatermark (api.json="event_watermark")
+    14: string parity (api.json="parity")
+    15: string parityCheckedAt (api.json="parity_checked_at")
+    16: bool targetWritable (api.json="target_writable")
+    17: string sourceFrozenAt (api.json="source_frozen_at")
+    18: string lastError (api.json="last_error")
+    19: string createdAt (api.json="created_at")
+    20: string updatedAt (api.json="updated_at")
 }
 
 struct ListMigrationReposResp {

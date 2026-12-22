@@ -1292,6 +1292,33 @@
         },
         "type": "object"
       },
+      "CutoverMigrationRepoInfo": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "frozen": {
+            "type": "boolean"
+          },
+          "parity": {
+            "$ref": "#/components/schemas/MigrationParityReportInfo"
+          },
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_repo_key": {
+            "type": "string"
+          },
+          "target_repo_key": {
+            "type": "string"
+          },
+          "target_writable": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "CutoverMigrationReq": {
         "properties": {
           "campaign_id": {
@@ -1303,8 +1330,18 @@
       },
       "CutoverMigrationResp": {
         "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          },
           "completed": {
             "type": "boolean"
+          },
+          "repos": {
+            "items": {
+              "$ref": "#/components/schemas/CutoverMigrationRepoInfo"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1628,8 +1665,38 @@
       },
       "GetMigrationParityResp": {
         "properties": {
+          "blocking": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationParityCheckInfo"
+            },
+            "type": "array"
+          },
+          "generated_at": {
+            "type": "string"
+          },
           "passed": {
             "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "unsupported": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -3394,7 +3461,13 @@
       },
       "MigrationCampaignInfo": {
         "properties": {
+          "completed_at": {
+            "type": "string"
+          },
           "created_at": {
+            "type": "string"
+          },
+          "created_by": {
             "type": "string"
           },
           "description": {
@@ -3424,9 +3497,70 @@
             "format": "int64",
             "type": "integer"
           },
+          "started_at": {
+            "type": "string"
+          },
           "target_platform_id": {
             "format": "int64",
             "type": "integer"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MigrationParityCheckInfo": {
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MigrationParityReportInfo": {
+        "properties": {
+          "blocking": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationParityCheckInfo"
+            },
+            "type": "array"
+          },
+          "generated_at": {
+            "type": "string"
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "unsupported": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -3437,6 +3571,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "created_at": {
+            "type": "string"
+          },
+          "event_watermark": {
+            "format": "int64",
+            "type": "integer"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -3444,7 +3585,16 @@
           "last_error": {
             "type": "string"
           },
+          "metadata_watermark": {
+            "type": "string"
+          },
+          "parity": {
+            "type": "string"
+          },
           "parity_checked_at": {
+            "type": "string"
+          },
+          "seed_strategy_used": {
             "type": "string"
           },
           "source_frozen_at": {
@@ -3474,6 +3624,12 @@
           },
           "target_writable": {
             "type": "boolean"
+          },
+          "updated_at": {
+            "type": "string"
+          },
+          "wiki_sync_task_key": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -3494,6 +3650,9 @@
           "error": {
             "type": "string"
           },
+          "finished_at": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -3505,6 +3664,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "started_at": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
@@ -3512,6 +3674,9 @@
             "type": "string"
           },
           "trigger": {
+            "type": "string"
+          },
+          "updated_at": {
             "type": "string"
           }
         },
@@ -4330,6 +4495,30 @@
         },
         "type": "object"
       },
+      "PrepareMigrationRepoInfo": {
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "repo_id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "seed_task_key": {
+            "type": "string"
+          },
+          "seeded": {
+            "type": "boolean"
+          },
+          "source_repo_key": {
+            "type": "string"
+          },
+          "target_repo_key": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PrepareMigrationReq": {
         "properties": {
           "campaign_id": {
@@ -4341,8 +4530,18 @@
       },
       "PrepareMigrationResp": {
         "properties": {
+          "campaign_id": {
+            "format": "int64",
+            "type": "integer"
+          },
           "passed": {
             "type": "boolean"
+          },
+          "repos": {
+            "items": {
+              "$ref": "#/components/schemas/PrepareMigrationRepoInfo"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -5424,8 +5623,38 @@
       },
       "VerifyMigrationResp": {
         "properties": {
+          "blocking": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/MigrationParityCheckInfo"
+            },
+            "type": "array"
+          },
+          "generated_at": {
+            "type": "string"
+          },
           "passed": {
             "type": "boolean"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "unsupported": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
