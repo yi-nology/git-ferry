@@ -2,6 +2,25 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.39.1] - 2026-12-22
+
+### Fixed
+
+- **API Key 环境变量兼容部署清单**：`LoadShellConfig` 在读取
+  `GIT_SYNC_SERVER_API_KEY`（历史主名）后回退读取 `GIT_SYNC_API_KEY`
+  （`deploy/k8s/gitferry.yaml` Secret 与 README 使用的名字），再回退 yaml
+  `server.api_key`；修复仅按部署清单注入 `GIT_SYNC_API_KEY` 时所有 API Key
+  请求返回 401 的问题，补齐配置优先级/错误默认值拒绝的回归测试。
+- **平台表单 API URL 重置兼容完整 URL**：`PlatformFormModal.resetApiUrl` 对
+  已带 `http://`/`https://` 的 `instance_url` 不重复拼协议，避免生成
+  `https://https://...` 的坏地址。
+- 壳层配套 `git-ferry-core v0.87.1`（`GetAPIURL` 兼容带 scheme/尾斜杠的
+  platform `instance_url`，保留显式 `http://`）。
+
+### Changed
+
+- **部署清单**：`deploy/k8s/gitferry.yaml` 镜像钉 `ghcr.io/yi-nology/git-ferry:3.39.1`。
+
 ## [v3.39.0] - 2026-12-22
 
 ### Improved
