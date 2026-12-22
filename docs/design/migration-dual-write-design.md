@@ -1,9 +1,9 @@
 # 仓库搬迁双写：跨实例 GitLab 迁移设计
 
-> 2026-12-22 · 状态：M1/M2/M3 已发布（SDK v1.20.0 / core v0.87.0 / 壳 v3.39.0）
+> 2026-12-22 · 状态：M1/M2/M3 已发布（SDK v1.20.0 / core v0.87.1 / 壳 v3.39.1）
 > 形态：git-ferry 新增「搬迁活动（Migration）」编排域 —— git-ferry-core 扩展 + 壳层 API/前端/CLI
 > 首期场景：GitLab 跨实例搬迁（旧实例 → 新实例），旧仓唯一可写、新仓只读跟随
-> 发布链路（已发布）：`go-git-platform v1.20.0` → `git-ferry-core v0.87.0` → `git-ferry v3.39.0`
+> 发布链路（已发布）：`go-git-platform v1.20.0` → `git-ferry-core v0.87.1` → `git-ferry v3.39.1`
 
 ---
 
@@ -584,7 +584,7 @@ API Key scope 与 RBAC 沿用现有项目作用域（manage 才能写，readonly
 
 ## 18. 实现状态与偏差（2026-12-21）
 
-> 状态：M1/M2/M3 已发布。当前发布链路：`go-git-platform v1.20.0` → `git-ferry-core v0.87.0` → `git-ferry v3.39.0`（三仓 `go.mod` 已钉最新并完成 `GOWORK=off` 校验）。
+> 状态：M1/M2/M3 已发布。当前发布链路：`go-git-platform v1.20.0` → `git-ferry-core v0.87.1` → `git-ferry v3.39.1`（三仓 `go.mod` 已钉最新并完成 `GOWORK=off` 校验）。
 
 ### 18.1 已交付范围
 
