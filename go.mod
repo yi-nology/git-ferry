@@ -15,25 +15,25 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oagentkit/agent v0.18.3
 	github.com/oagentkit/guardx v0.34.0
-	github.com/oekit/authx v0.20.0
+	github.com/oekit/authx v0.23.0
 	github.com/oekit/bootstrap v0.9.2
-	github.com/oekit/concurrency v0.52.0
-	github.com/oekit/core v0.23.1
-	github.com/oekit/hertz v0.20.0
+	github.com/oekit/concurrency v0.54.0
+	github.com/oekit/core v0.24.0
+	github.com/oekit/hertz v0.22.0
 	github.com/oekit/hertz/render v0.1.3
-	github.com/oekit/logx v0.16.0
-	github.com/oekit/metrics v0.5.0
-	github.com/oekit/middleware v0.32.0
-	github.com/oekit/pkg v0.85.0
+	github.com/oekit/logx v0.18.0
+	github.com/oekit/metrics v0.7.0
+	github.com/oekit/middleware v0.34.0
+	github.com/oekit/pkg v0.87.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
 	github.com/stretchr/testify v1.12.1
-	github.com/yi-nology/git-ferry-core v0.85.1
-	github.com/yi-nology/go-git-platform v1.18.1
+	github.com/yi-nology/git-ferry-core v0.86.0
+	github.com/yi-nology/go-git-platform v1.20.0
 	github.com/yi-nology/goagent-kernel v0.101.0
-	github.com/yi-nology/goagent-runtime v0.21.3
+	github.com/yi-nology/goagent-runtime v0.21.4
 	golang.org/x/time v0.16.0
 	gopkg.in/yaml.v3 v3.0.1
 	gorm.io/gorm v1.31.2
@@ -123,13 +123,13 @@ require (
 	github.com/oagentkit/promptx v0.12.1 // indirect
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/core/transport/hertzbridge v0.1.2 // indirect
-	github.com/oekit/gormx v0.19.0 // indirect
-	github.com/oekit/redisx v0.24.0 // indirect
-	github.com/oekit/registry v0.11.5 // indirect
-	github.com/oekit/tracing v0.8.0 // indirect
+	github.com/oekit/gormx v0.21.1 // indirect
+	github.com/oekit/redisx v0.26.0 // indirect
+	github.com/oekit/registry v0.12.0 // indirect
+	github.com/oekit/tracing v0.10.0 // indirect
 	github.com/oekit/tracing/gormotel v0.1.1 // indirect
 	github.com/oekit/tracing/redisotel v0.1.1 // indirect
-	github.com/oekit/workflow v0.12.0 // indirect
+	github.com/oekit/workflow v0.14.0 // indirect
 	github.com/oklog/ulid/v2 v2.1.2 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
 	github.com/pelletier/go-toml/v2 v2.4.3 // indirect
@@ -145,9 +145,9 @@ require (
 	github.com/sirupsen/logrus v1.10.2 // indirect
 	github.com/skeema/knownhosts v1.3.3 // indirect
 	github.com/slongfield/pyfmt v0.0.0-20220222012616-ea85ff4c361f // indirect
-	github.com/tidwall/gjson v1.21.3 // indirect
-	github.com/tidwall/match v1.2.0 // indirect
-	github.com/tidwall/pretty v1.3.1 // indirect
+	github.com/tidwall/gjson v1.22.0 // indirect
+	github.com/tidwall/match v1.2.2 // indirect
+	github.com/tidwall/pretty v1.3.2 // indirect
 	github.com/twitchyliquid64/golang-asm v0.15.1 // indirect
 	github.com/vmihailenco/msgpack/v5 v5.4.1 // indirect
 	github.com/vmihailenco/tagparser/v2 v2.0.0 // indirect
@@ -155,8 +155,8 @@ require (
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	github.com/yargevad/filepathx v1.0.0 // indirect
 	github.com/yi-nology/go-gitcode v0.18.0 // indirect
-	github.com/yi-nology/go-gongfeng v0.7.3 // indirect
-	gitlab.com/gitlab-org/api/client-go/v3 v3.70.0 // indirect
+	github.com/yi-nology/go-gongfeng v0.7.4 // indirect
+	gitlab.com/gitlab-org/api/client-go/v3 v3.70.1 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
 	go.opentelemetry.io/otel/log v1.48.0 // indirect
@@ -166,7 +166,7 @@ require (
 	go.yaml.in/yaml/v3 v3.0.6 // indirect
 	golang.org/x/arch v0.34.0 // indirect
 	golang.org/x/crypto v0.62.0 // indirect
-	golang.org/x/exp v0.0.0-20261218190411-d2ce13eaf1d9 // indirect
+	golang.org/x/exp v0.0.0-20261221221335-b60be12c2001 // indirect
 	golang.org/x/mod v0.44.0 // indirect
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
@@ -174,7 +174,7 @@ require (
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/tools v0.54.0 // indirect
-	google.golang.org/genproto v0.0.0-20261214173527-5f09e1c32006 // indirect
+	google.golang.org/genproto v0.0.0-20261221170044-6871568f69e5 // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gorm.io/driver/mysql v1.6.0 // indirect
