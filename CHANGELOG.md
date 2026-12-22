@@ -2,6 +2,28 @@
 
 GitFerry — 自托管 Git 同步/镜像/备份中枢。本文件记录壳层发版变化。
 
+## [v3.38.0] - 2026-12-22
+
+### Changed
+
+- **三方依赖全量升级到最新兼容版**：oekit 全家（`authx` v0.23.0、`concurrency`
+  v0.54.0、`core` v0.24.0、`gormx` v0.21.1、`hertz` v0.22.0、`logx` v0.18.0、
+  `metrics` v0.7.0、`middleware` v0.34.0、`pkg` v0.87.0、`redisx` v0.26.0、
+  `registry` v0.12.0、`tracing` v0.10.0、`workflow` v0.14.0）、`tidwall` 三件套、
+  `go-git-platform v1.20.0`、`goagent-runtime v0.21.4`、`go-gongfeng v0.7.4`、
+  `gitlab client v3.70.1`、`genproto` 更新；壳层配套 `git-ferry-core v0.86.0`。
+- **unblock 链路**：goagent-runtime v0.21.4 适配 oekit pkg v0.87（SSE ctx-only /
+  envx 严格报错 / workflow UnboundedConcurrency）后壳层才能整体升级到最新地板。
+- **部署清单**：`deploy/k8s/gitferry.yaml` 镜像钉 `ghcr.io/yi-nology/git-ferry:3.38.0`。
+
+### Improved
+
+- **定时器卫生**：集群 agent 事件轮询改用可 `Stop`/复用的 `time.Timer`；
+  ACP 人工授权等待改用 `time.NewTimer` 并 `defer Stop()`，快速决策也可立即停表，
+  避免遗留 5 分钟 timer。
+- 随新依赖获得 `KeyedLimiter` factory 锁外执行修复（webhook 限流防死锁）、
+  `redisx` WRONGTYPE 判定修复、`logx.WithFilter` fail-closed 脱敏等上游红利。
+
 ## [v3.37.1] - 2026-12-21
 
 ### Fixed
