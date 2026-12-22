@@ -115,7 +115,8 @@ type shellOverlay struct {
 
 // LoadShellConfig 加载 core 配置，并叠加壳层 server.api_key / auth.oidc / notify / runwatch。
 //
-//	INTEGRATION: yaml server.api_key 或环境变量 GIT_SYNC_SERVER_API_KEY
+//	INTEGRATION: 环境变量 GIT_SYNC_SERVER_API_KEY（兼容部署 Secret 的 GIT_SYNC_API_KEY）
+//	或 yaml server.api_key
 func LoadShellConfig(path string) (*ShellConfig, error) {
 	cfg, err := LoadConfig(path)
 	if err != nil {
@@ -125,7 +126,13 @@ func LoadShellConfig(path string) (*ShellConfig, error) {
 	if err != nil {
 		return nil, err
 	}
+	// GIT_SYNC_SERVER_API_KEY 是历史主名；deploy/k8s Secret 与 README 文档使用
+	// GIT_SYNC_API_KEY。两者都接受，显式 SERVER_* 优先，避免部署清单里填了 key
+	// 却因变量名不匹配导致 API Key 鉴权全部 401。
 	apiKey := os.Getenv("GIT_SYNC_SERVER_API_KEY")
+	if apiKey == "" {
+		apiKey = os.Getenv("GIT_SYNC_API_KEY")
+	}
 	if apiKey == "" {
 		apiKey = overlay.Server.APIKey
 	}
