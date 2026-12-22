@@ -611,7 +611,7 @@ function formatDuration(ms: number) {
 }
 
 // ===== 基础数据 =====
-const loading = ref(false)
+const loading = ref(true)
 const refreshing = ref(false)
 const loadError = ref('')
 const campaign = ref<MigrationCampaign | null>(null)
@@ -668,7 +668,7 @@ async function loadCampaign(notify = true) {
     campaign.value = data.campaign || null
     loadError.value = campaign.value ? '' : '搬迁活动不存在'
   } catch (e) {
-    campaign.value = null
+    // 刷新瞬时失败时保留已加载活动,避免页面被清空成空白;首次加载失败 campaign 保持 null 由模板展示错误。
     loadError.value = (e as Error)?.message || '加载搬迁活动失败'
     if (notify) notifyError(e, '加载搬迁活动失败')
   }
@@ -977,12 +977,17 @@ const addRepoForm = reactive({
   target_owner: '',
   target_name: '',
 })
+// 记录自动回填值,切换源仓库时仅在目标字段仍为空或仍是上次自动值时更新,不覆盖用户手改内容。
+const autoFilledTarget = reactive({ owner: '', name: '' })
 
 const sourceRepoOptions = computed(() =>
-  repoOptions.value.map((r) => ({
-    label: `${r.key}（${r.name || r.platform_repo || ''}）`,
-    value: r.key,
-  })),
+  repoOptions.value
+    .filter((r) => !campaign.value?.project_id || !r.project_id || r.project_id === campaign.value.project_id)
+    .filter((r) => !r.platform || r.platform.toLowerCase() === 'gitlab')
+    .map((r) => ({
+      label: `${r.key}（${r.name || r.platform_repo || ''}）`,
+      value: r.key,
+    })),
 )
 
 function filterRepoOption(input: string, option: { label?: string }) {
@@ -992,7 +997,9 @@ function filterRepoOption(input: string, option: { label?: string }) {
 async function loadRepoOptions() {
   repoOptionsLoading.value = true
   try {
-    const data = await repoApi.list({ page: 1, page_size: 500 })
+    const params: { page: number; page_size: number; project_id?: number } = { page: 1, page_size: 500 }
+    if (campaign.value?.project_id) params.project_id = campaign.value.project_id
+    const data = await repoApi.list(params)
     repoOptions.value = data.list || []
   } catch (e) {
     notifyError(e, '加载仓库列表失败')
@@ -1005,6 +1012,8 @@ async function openAddRepo() {
   addRepoForm.source_repo_key = ''
   addRepoForm.target_owner = ''
   addRepoForm.target_name = ''
+  autoFilledTarget.owner = ''
+  autoFilledTarget.name = ''
   addRepoOpen.value = true
   if (!repoOptions.value.length) await loadRepoOptions()
 }
@@ -1012,8 +1021,16 @@ async function openAddRepo() {
 function onSourceRepoChange(key: string) {
   const repo = repoOptions.value.find((r) => r.key === key)
   if (!repo) return
-  if (!addRepoForm.target_name) addRepoForm.target_name = repo.platform_repo || repo.name || ''
-  if (!addRepoForm.target_owner) addRepoForm.target_owner = repo.platform_owner || ''
+  const nextName = repo.platform_repo || repo.name || ''
+  const nextOwner = repo.platform_owner || ''
+  if (!addRepoForm.target_name || addRepoForm.target_name === autoFilledTarget.name) {
+    addRepoForm.target_name = nextName
+    autoFilledTarget.name = nextName
+  }
+  if (!addRepoForm.target_owner || addRepoForm.target_owner === autoFilledTarget.owner) {
+    addRepoForm.target_owner = nextOwner
+    autoFilledTarget.owner = nextOwner
+  }
 }
 
 async function submitAddRepo() {

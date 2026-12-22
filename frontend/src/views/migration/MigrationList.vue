@@ -270,7 +270,7 @@ async function loadCampaigns() {
   loading.value = true
   loadError.value = ''
   try {
-    const data = await migrationApi.list()
+    const data = await migrationApi.list({ limit: 500 })
     campaigns.value = data.list || []
   } catch (e) {
     loadError.value = (e as Error)?.message || '加载搬迁活动失败'
