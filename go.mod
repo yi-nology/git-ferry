@@ -19,12 +19,12 @@ require (
 	github.com/oekit/bootstrap v0.9.2
 	github.com/oekit/concurrency v0.55.0
 	github.com/oekit/core v0.25.0
-	github.com/oekit/hertz v0.22.2
+	github.com/oekit/hertz v0.22.3
 	github.com/oekit/hertz/render v0.1.3
 	github.com/oekit/logx v0.19.0
 	github.com/oekit/metrics v0.8.0
 	github.com/oekit/middleware v0.34.1
-	github.com/oekit/pkg v0.89.0
+	github.com/oekit/pkg v0.89.1
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
