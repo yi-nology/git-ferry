@@ -15,16 +15,16 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/oagentkit/agent v0.18.3
 	github.com/oagentkit/guardx v0.34.0
-	github.com/oekit/authx v0.23.0
+	github.com/oekit/authx v0.24.0
 	github.com/oekit/bootstrap v0.9.2
-	github.com/oekit/concurrency v0.54.0
-	github.com/oekit/core v0.24.0
-	github.com/oekit/hertz v0.22.0
+	github.com/oekit/concurrency v0.55.0
+	github.com/oekit/core v0.25.0
+	github.com/oekit/hertz v0.22.2
 	github.com/oekit/hertz/render v0.1.3
-	github.com/oekit/logx v0.18.0
-	github.com/oekit/metrics v0.7.0
-	github.com/oekit/middleware v0.34.0
-	github.com/oekit/pkg v0.87.0
+	github.com/oekit/logx v0.19.0
+	github.com/oekit/metrics v0.8.0
+	github.com/oekit/middleware v0.34.1
+	github.com/oekit/pkg v0.89.0
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
 	github.com/spf13/cobra v1.10.2
@@ -123,10 +123,10 @@ require (
 	github.com/oagentkit/promptx v0.12.1 // indirect
 	github.com/oagentkit/tools v0.21.0 // indirect
 	github.com/oekit/core/transport/hertzbridge v0.1.2 // indirect
-	github.com/oekit/gormx v0.21.1 // indirect
-	github.com/oekit/redisx v0.26.0 // indirect
-	github.com/oekit/registry v0.12.0 // indirect
-	github.com/oekit/tracing v0.10.0 // indirect
+	github.com/oekit/gormx v0.22.0 // indirect
+	github.com/oekit/redisx v0.27.1 // indirect
+	github.com/oekit/registry v0.12.1 // indirect
+	github.com/oekit/tracing v0.11.0 // indirect
 	github.com/oekit/tracing/gormotel v0.1.1 // indirect
 	github.com/oekit/tracing/redisotel v0.1.1 // indirect
 	github.com/oekit/workflow v0.14.0 // indirect
